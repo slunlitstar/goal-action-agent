@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InitialPlannerInternalCandidate",
+  "description": "模型内部生成结构；不取代项目对外OpenAPI或确定性业务校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "summary", "reasons", "questions", "tasks"],
+  "properties": {
+    "outcome": {"enum": ["feasible", "infeasible", "needs_clarification"]},
+    "summary": {"type": "string", "minLength": 1},
+    "reasons": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "questions": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "tasks": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "estimated_minutes", "scheduled_date", "required", "notes"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "estimated_minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+        "scheduled_date": {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "required": {"type": "boolean"},
+        "notes": {"type": "string", "maxLength": 2000}
+      }
+    }}
+  },
+  "allOf": [
+    {"if": {"properties": {"outcome": {"const": "feasible"}}}, "then": {"properties": {"tasks": {"minItems": 1}, "questions": {"maxItems": 0}}}},
+    {"if": {"properties": {"outcome": {"const": "infeasible"}}}, "then": {"properties": {"tasks": {"maxItems": 0}, "questions": {"maxItems": 0}}}},
+    {"if": {"properties": {"outcome": {"const": "needs_clarification"}}}, "then": {"properties": {"tasks": {"maxItems": 0}, "questions": {"minItems": 1}}}}
+  ]
+}

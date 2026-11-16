@@ -1,0 +1,56 @@
+"""草案相关路由：生成、读取、接受、拒绝。"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.adapters.factory import get_planner
+from app.core.config import get_settings
+from app.core.meta import envelope
+from app.db.session import get_db
+from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput
+from app.services import proposals as proposals_service, workspace
+
+router = APIRouter(tags=["proposals"])
+
+
+@router.post("/goals/{goal_id}/proposals", status_code=201)
+async def generate_proposal(
+    goal_id: str,
+    payload: ProposalGenerate,
+    db: Session = Depends(get_db),
+) -> dict:
+    data, revision = await proposals_service.generate_proposal(db, goal_id, payload)
+    planner = get_planner(get_settings())
+    return envelope(
+        data,
+        revision=revision,
+        provider=planner.provider_name,
+        simulated=planner.simulated,
+    )
+
+
+@router.get("/proposals/{proposal_id}")
+def get_proposal(proposal_id: str, db: Session = Depends(get_db)) -> dict:
+    data = proposals_service.get_proposal(db, proposal_id)
+    return envelope(data, revision=workspace.get_revision(db), provider=data.get("provider", "none"))
+
+
+@router.post("/proposals/{proposal_id}/accept")
+def accept_proposal(
+    proposal_id: str,
+    payload: AcceptInput,
+    db: Session = Depends(get_db),
+) -> dict:
+    data, new_revision = proposals_service.accept_proposal(db, proposal_id, payload)
+    return envelope(data, revision=new_revision, provider="none")
+
+
+@router.post("/proposals/{proposal_id}/reject")
+def reject_proposal(
+    proposal_id: str,
+    payload: RejectInput,
+    db: Session = Depends(get_db),
+) -> dict:
+    data, revision = proposals_service.reject_proposal(db, proposal_id, payload)
+    return envelope(data, revision=revision, provider="none")

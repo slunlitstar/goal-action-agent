@@ -1,0 +1,58 @@
+"""适配器抽象基类与内部候选数据结构。
+
+内部结构对齐 agentarts/initial-planner/planner-output.schema.json，
+仅用于服务端，不直接对外暴露；对外仍转换为 OpenAPI 的 PlanProposal。
+"""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class InternalPlannerTask(BaseModel):
+    """模型返回的单个任务（内部格式）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    estimated_minutes: int = Field(ge=1, le=1440)
+    scheduled_date: date
+    required: bool
+    notes: str = Field(default="", max_length=2000)
+
+
+class InternalPlanCandidate(BaseModel):
+    """模型生成的完整候选（内部格式）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: str  # feasible | infeasible | needs_clarification
+    summary: str = Field(min_length=1)
+    reasons: list[str]
+    questions: list[str]
+    tasks: list[InternalPlannerTask]
+    # 目标总剩余需求（含未排上的部分）；为 0 时退回按 tasks 求和
+    total_required_minutes: int = Field(default=0, ge=0)
+
+
+class PlannerAdapter(ABC):
+    """规划适配器统一接口。"""
+
+    @property
+    @abstractmethod
+    def provider_name(self) -> str:
+        """对外 provider 标识：mock | agentarts | custom。"""
+
+    @property
+    @abstractmethod
+    def simulated(self) -> bool:
+        """是否为模拟实现。"""
+
+    @abstractmethod
+    async def generate_initial_plan(self, context: dict) -> InternalPlanCandidate:
+        """根据后端构建的 context 生成初始计划候选。
+
+        外部调用在数据库事务之外进行；实现需遵守总超时，不静默切换供应商。
+        """

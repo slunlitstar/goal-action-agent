@@ -1,0 +1,61 @@
+.sky {
+  background: var(--sky-soft);
+  color: #1d7cc2;
+}
+.mint {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+}
+.peach {
+  background: var(--peach-soft);
+  color: #c06a1d;
+}
+.rose {
+  background: var(--rose-soft);
+  color: #d84a63;
+}
+.lilac {
+  background: var(--lilac-soft);
+  color: #6b4fd6;
+}
+
+.badge {
+  background: var(--butter-soft);
+  color: #9a6a00;
+  font-weight: 700;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--butter);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.headerText {
+  min-width: 0;
+}
+
+.title {
+  font-size: 24px;
+}
+
+.sub {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.headerRight {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

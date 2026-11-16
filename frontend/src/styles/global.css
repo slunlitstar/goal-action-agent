@@ -1,0 +1,298 @@
+/* ============ 设计令牌 · 扁平糖果插画风 ============
+   视觉身份:把"目标"比作一颗颗可拆解的小糖果——明亮、圆润、有明确边界。
+   主色是草莓粉,薄荷绿表达"已完成",晴空蓝表达"进行中",葡萄紫表达"调整",
+   蜜桃橙用于提醒。阴影带暖粉 tint 而不是灰,圆角饱满但按层级区分。 */
+
+:root {
+  /* 底色与文字 */
+  --bg: #fff7f2;
+  --surface: #ffffff;
+  --surface-2: #fffbf8;
+  --ink: #46233b;
+  --ink-soft: #93798c;
+  --ink-faint: #c6aebe;
+  --line: #f3e2e9;
+
+  /* 糖果色板 */
+  --pink: #ff6b9d;
+  --pink-deep: #ee4e86;
+  --pink-soft: #ffe3ec;
+  --mint: #35c79a;
+  --mint-deep: #24a87f;
+  --mint-soft: #ddf7ec;
+  --sky: #4fb2f6;
+  --sky-soft: #e2f2fe;
+  --lilac: #9a7bf5;
+  --lilac-soft: #ece5fe;
+  --peach: #ffa85c;
+  --peach-soft: #ffebd9;
+  --butter: #ffce5c;
+  --butter-soft: #fff4d6;
+  --rose: #ff8799;
+  --rose-soft: #ffe6ea;
+
+  /* 形状与阴影 */
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 8px 24px rgba(238, 78, 134, 0.1);
+  --shadow-pop: 0 14px 34px rgba(238, 78, 134, 0.18);
+
+  /* 字体 */
+  --font-display: 'Baloo 2', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  --font-body: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    system-ui, -apple-system, sans-serif;
+
+  /* 触控与安全区 */
+  --nav-h: 60px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 键盘焦点:清晰可见,尊重系统配色 */
+:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+}
+
+/* 尊重减弱动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============ 共享原语(少量,页内样式走 CSS Modules) ============ */
+
+/* 页面主体容器:移动优先,居中限宽 */
+.screen {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 20px 20px calc(var(--nav-h) + var(--safe-bottom) + 24px);
+}
+
+/* 通用按钮:糖果胶囊 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--pink) 0%, var(--pink-deep) 100%);
+  color: #fff;
+  box-shadow: var(--shadow-soft);
+}
+.btn-primary:disabled {
+  background: var(--ink-faint);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn-ghost {
+  background: var(--surface);
+  color: var(--pink-deep);
+  border: 2px solid var(--pink-soft);
+}
+.btn-block {
+  width: 100%;
+}
+
+/* 卡片 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+/* 状态胶囊 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* 分区标题 */
+.section-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ============ 表单原语 ============ */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.input,
+.textarea {
+  width: 100%;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 11px 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  min-height: 46px;
+  transition: border-color 0.12s ease;
+}
+.input:focus,
+.textarea:focus {
+  border-color: var(--pink);
+  outline: none;
+}
+.textarea {
+  resize: vertical;
+  min-height: 88px;
+}
+.field-error {
+  color: #d84a63;
+  font-size: 13px;
+}
+.field-hint {
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+
+/* 可点卡片:点击态轻微下沉 */
+.pressable {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.pressable:active {
+  transform: scale(0.985);
+}
+
+/* 列表骨架占位 */
+.list-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.center-spin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.empty-box {
+  text-align: center;
+  padding: 28px 20px;
+  color: var(--ink-soft);
+}
+.empty-box .ill {
+  max-width: 160px;
+  margin: 0 auto 12px;
+}

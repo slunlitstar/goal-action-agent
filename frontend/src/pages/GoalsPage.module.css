@@ -1,0 +1,63 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.toolbar > :first-child {
+  flex: 1;
+}
+
+.newBtn {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 15px;
+}
+
+.goalCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.goalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.activeChip {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+}
+.draftChip {
+  background: var(--butter-soft);
+  color: #9a6a00;
+}
+
+.chevron {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.goalTitle {
+  font-size: 18px;
+}
+
+.goalDesc {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.goalMeta {
+  font-size: 13px;
+  color: var(--ink-faint);
+}

@@ -1,0 +1,149 @@
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  overflow: hidden;
+  background: linear-gradient(140deg, #fff0f6 0%, #ffffff 70%);
+}
+
+.heroIll {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.heroText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.heroKicker {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--pink-deep);
+  letter-spacing: 0.02em;
+}
+
+.heroTitle {
+  font-size: 19px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.heroMeta {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.heroLink {
+  margin-top: 6px;
+  color: var(--pink-deep);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.heroBtn {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 14.5px;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.count {
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.taskBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.taskTitle {
+  font-weight: 600;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+.taskMeta {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.chevron {
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.proposal {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.proposalBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.proposalText {
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.proposalHint {
+  font-size: 12.5px;
+  color: var(--pink-deep);
+  font-weight: 600;
+}
+
+.okChip {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+  flex-shrink: 0;
+}
+.badChip {
+  background: var(--rose-soft);
+  color: #d84a63;
+  flex-shrink: 0;
+}

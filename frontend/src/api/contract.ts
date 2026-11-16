@@ -1,0 +1,81 @@
+import type {
+  AcceptInput,
+  ApiEnvelope,
+  AvailabilityPatch,
+  CalendarData,
+  ChangeRecord,
+  ChatInput,
+  ChatTurn,
+  Dashboard,
+  DayBudget,
+  FeedbackInput,
+  FeedbackRecord,
+  Goal,
+  GoalCreate,
+  GoalDetail,
+  GoalPatch,
+  Health,
+  Message,
+  ModelConfig,
+  ModelConfigCreate,
+  ModelConfigPatch,
+  ModelTestResult,
+  PlanProposal,
+  ProposalGenerate,
+  ProposalPatch,
+  ProposalSummary,
+  RejectInput,
+  SessionState,
+  SettingsPatch,
+  WorkspaceSettings,
+} from './types';
+
+/**
+ * 后端接口契约。mock 与 http 两个实现都实现这一接口,
+ * 页面代码只依赖本契约,不关心数据来自内存 mock 还是真实后端。
+ */
+export interface Backend {
+  // session
+  getSession(): Promise<ApiEnvelope<SessionState>>;
+  createSession(password: string): Promise<ApiEnvelope<SessionState>>;
+  deleteSession(): Promise<ApiEnvelope<SessionState>>;
+  // health
+  getHealth(): Promise<ApiEnvelope<Health>>;
+  // goals
+  getDashboard(): Promise<ApiEnvelope<Dashboard>>;
+  listGoals(): Promise<ApiEnvelope<Goal[]>>;
+  createGoal(input: GoalCreate): Promise<ApiEnvelope<Goal>>;
+  getGoal(goalId: string): Promise<ApiEnvelope<GoalDetail>>;
+  patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<Goal>>;
+  patchAvailability(input: AvailabilityPatch): Promise<ApiEnvelope<DayBudget[]>>;
+  // proposals
+  generateProposal(goalId: string, input: ProposalGenerate): Promise<ApiEnvelope<PlanProposal>>;
+  getProposal(proposalId: string): Promise<ApiEnvelope<PlanProposal>>;
+  patchProposal(proposalId: string, input: ProposalPatch): Promise<ApiEnvelope<PlanProposal>>;
+  acceptProposal(proposalId: string, input: AcceptInput): Promise<ApiEnvelope<PlanProposal>>;
+  rejectProposal(proposalId: string, input: RejectInput): Promise<ApiEnvelope<PlanProposal>>;
+  // feedback
+  saveFeedback(taskId: string, input: FeedbackInput): Promise<ApiEnvelope<FeedbackRecord>>;
+  // chat
+  listMessages(goalId: string): Promise<ApiEnvelope<Message[]>>;
+  sendMessage(input: ChatInput): Promise<ApiEnvelope<ChatTurn>>;
+  // calendar & changes
+  getCalendar(goalId: string, from: string, to: string): Promise<ApiEnvelope<CalendarData>>;
+  listChanges(goalId: string): Promise<ApiEnvelope<ChangeRecord[]>>;
+  // settings & model configs
+  getSettings(): Promise<ApiEnvelope<WorkspaceSettings>>;
+  patchSettings(input: SettingsPatch): Promise<ApiEnvelope<WorkspaceSettings>>;
+  listModelConfigs(): Promise<ApiEnvelope<ModelConfig[]>>;
+  createModelConfig(input: ModelConfigCreate): Promise<ApiEnvelope<ModelConfig>>;
+  patchModelConfig(configId: string, input: ModelConfigPatch): Promise<ApiEnvelope<ModelConfig>>;
+  deleteModelConfig(configId: string): Promise<ApiEnvelope<null>>;
+  testModelConfig(configId: string): Promise<ApiEnvelope<ModelTestResult>>;
+  // workspace
+  exportWorkspace(): Promise<ApiEnvelope<Record<string, unknown>>>;
+  clearWorkspaceData(): Promise<ApiEnvelope<null>>;
+  // 供页面展示"模拟模式"标识
+  get simulated(): boolean;
+  get serverToday(): string;
+}
+
+export type ProposalSummaryList = ProposalSummary[];

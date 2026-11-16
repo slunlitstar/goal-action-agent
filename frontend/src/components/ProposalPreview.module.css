@@ -1,0 +1,126 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.banner {
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.banner.ok {
+  background: var(--mint-soft);
+}
+.banner.bad {
+  background: var(--rose-soft);
+}
+.bannerTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+}
+.banner.ok .bannerTitle {
+  color: var(--mint-deep);
+}
+.banner.bad .bannerTitle {
+  color: #d84a63;
+}
+.bannerSub {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.metrics {
+  display: flex;
+  gap: 10px;
+}
+.metric {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.metricNum {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.metricNum.deficit {
+  color: #d84a63;
+}
+.metricLabel {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.reasons {
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.changeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.changeItem {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+.createChip {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
+}
+.updateChip {
+  background: var(--lilac-soft);
+  color: #6b4fd6;
+}
+.changeBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.changeTitle {
+  font-weight: 600;
+  font-size: 15px;
+}
+.changeMeta {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}

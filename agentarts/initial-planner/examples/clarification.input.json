@@ -1,0 +1,49 @@
+{
+  "context": {
+    "timezone": "Asia/Shanghai",
+    "current_date": "2026-11-16",
+    "workspace_revision": 0,
+    "goal": {
+      "title": "课程期末复习",
+      "description": "准备期末考试，尚未提供考试范围和当前进度。",
+      "deadline": "2026-11-22"
+    },
+    "availability": [
+      {
+        "date": "2026-11-16",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-17",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-18",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-19",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-20",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-21",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      },
+      {
+        "date": "2026-11-22",
+        "available_minutes": 30,
+        "existing_occupancy_minutes": 0
+      }
+    ]
+  }
+}

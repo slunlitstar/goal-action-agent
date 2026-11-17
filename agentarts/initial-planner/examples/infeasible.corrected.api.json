@@ -1,0 +1,36 @@
+{
+  "candidate": {
+    "outcome": "infeasible",
+    "summary": "已知必需工作量为300分钟（10个单元×每单元30分钟，全部不可删减），而从2026-11-16到硬截止2026-11-22（含当日）各日可用30分钟，总容量仅210分钟，缺口90分钟，因此当前条件下无法在截止前完成全部复习任务。",
+    "reasons": [
+      "必需工作量：10个单元×30分钟=300分钟，用户明确说明每单元需完成指定练习并核对答案、无先后依赖、无可删减内容。",
+      "可用容量：context给出的7个日期每日available_minutes均为30分钟，existing_occupancy_minutes均为0，故可安排总量为7×30=210分钟。",
+      "逐日核对：每天最多只能安排1个单元；若按每天容量上限排满，7天最多完成7个单元（210分钟），剩余3个单元（90分钟）在截止前没有可用预算容纳。",
+      "缺口：300-210=90分钟，也就是还缺3个单元×30分钟的可用时间预算；这一缺口无法通过调整顺序解决，因为单元之间没有依赖，瓶颈只在总容量。",
+      "所有单元均为用户明确的必需内容，不标记为可选，也不做任何范围删减；短板来自容量不足，并非工作范围不足。",
+      "如希望把方案调整为可行，需要补充截止前总共至少90分钟的可用预算（例如把若干天的available_minutes提高），该补充预算尚未获得，因此本方案不假定其存在。"
+    ],
+    "questions": [],
+    "tasks": []
+  },
+  "warnings": [],
+  "provider": "agentarts",
+  "simulated": false,
+  "session_id": "e7e4a476-9581-46b4-990b-598efb438b9c",
+  "request_id": "e6d0067d-c7bb-44f8-a35a-510772487a72",
+  "elapsed_ms": 7090,
+  "usage": null,
+  "event_counts": {
+    "chat.reasoning": 2,
+    "chat.delta": 4,
+    "chat.usage_metadata": 1,
+    "context.usage": 1,
+    "chat.final": 1
+  },
+  "case": "infeasible",
+  "case_checks": {
+    "outcome_matches": true,
+    "normal_required_minutes_match": true,
+    "semantic_coverage": "仍需人工核对单元覆盖和新增要求"
+  }
+}

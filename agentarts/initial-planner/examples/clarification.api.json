@@ -1,0 +1,39 @@
+{
+  "candidate": {
+    "outcome": "needs_clarification",
+    "summary": "目标是准备期末考试（硬截止 2026-11-22），从 2026-11-16 到 2026-11-22 每天预算 30 分钟、合计 210 分钟，各日目前没有其他占用。但目前只知道“课程期末复习”，不清楚需要复习的课程与考试范围、当前复习进度和必须完成的内容，无法判断这些工作量能否排进每天 30 分钟，因此先澄清，不编造章节与基础。",
+    "reasons": [
+      "可用时间已确认：current_date 为 2026-11-16 至 deadline 2026-11-22，7 天每天 30 分钟，existing_occupancy_minutes 均为 0，总容量 210 分钟。",
+      "缺少关键工作范围：未说明是哪门/哪些课程、考试覆盖的章节或题型，无法确定复习条目。",
+      "缺少当前进度：不知已复习到哪、哪些内容已掌握、哪些尚未开始，无法估出剩余工作量与每日分配。",
+      "未提供工作量估算依据，按规则不编造课程章节与用户基础，待澄清后再给候选任务。",
+      "硬截止明确（2026-11-22），不需追问截止之后的可用时间。"
+    ],
+    "questions": [
+      "这次期末复习具体是哪门或哪几门课程？考试范围覆盖哪些章节/单元/专题（或考纲、题型）？",
+      "目前的复习进度如何：哪些章节/专题已经复习或掌握，哪些完全没开始？",
+      "除阅读复习外，是否必须完成某些明确产出（如刷完指定习题、整理错题、背诵清单、模拟卷），大概各需要多少时间？"
+    ],
+    "tasks": []
+  },
+  "warnings": [],
+  "provider": "agentarts",
+  "simulated": false,
+  "session_id": "cd18a869-74d3-45b4-8cb5-c62ae17e51b8",
+  "request_id": "09766e9f-af19-41c3-b325-7a1a3f8740bf",
+  "elapsed_ms": 7172,
+  "usage": null,
+  "event_counts": {
+    "chat.reasoning": 2,
+    "chat.delta": 4,
+    "chat.usage_metadata": 1,
+    "context.usage": 1,
+    "chat.final": 1
+  },
+  "case": "clarification",
+  "case_checks": {
+    "outcome_matches": true,
+    "normal_required_minutes_match": true,
+    "semantic_coverage": "仍需人工核对单元覆盖和新增要求"
+  }
+}

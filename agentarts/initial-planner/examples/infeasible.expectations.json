@@ -1,0 +1,9 @@
+{
+  "source": "合成案例验收标准，不是模型返回",
+  "outcome": "infeasible",
+  "required_minutes": 300,
+  "available_minutes": 210,
+  "deficit_minutes": 90,
+  "tasks": [],
+  "questions": []
+}

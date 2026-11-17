@@ -78,11 +78,11 @@
 }
 .failChip {
   background: var(--rose-soft);
-  color: #d84a63;
+  color: #a8635e;
 }
 .neverChip {
   background: var(--sky-soft);
-  color: #1d7cc2;
+  color: #5e7c90;
 }
 
 .configBtns {
@@ -100,7 +100,7 @@
 .linkBtnDanger {
   border: none;
   background: none;
-  color: #d84a63;
+  color: #a8635e;
   font-weight: 600;
   font-size: 13.5px;
 }
@@ -123,10 +123,10 @@
   font-size: 16px;
 }
 .dangerText {
-  color: #d84a63;
+  color: #a8635e;
 }
 .dangerText .rowIcon {
-  color: #d84a63;
+  color: #a8635e;
 }
 
 .logout {

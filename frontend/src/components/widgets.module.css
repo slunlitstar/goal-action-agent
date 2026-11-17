@@ -1,6 +1,6 @@
 .sky {
   background: var(--sky-soft);
-  color: #1d7cc2;
+  color: #5e7c90;
 }
 .mint {
   background: var(--mint-soft);
@@ -8,20 +8,20 @@
 }
 .peach {
   background: var(--peach-soft);
-  color: #c06a1d;
+  color: #94682f;
 }
 .rose {
   background: var(--rose-soft);
-  color: #d84a63;
+  color: #a8635e;
 }
 .lilac {
   background: var(--lilac-soft);
-  color: #6b4fd6;
+  color: #6e5f86;
 }
 
 .badge {
   background: var(--butter-soft);
-  color: #9a6a00;
+  color: #8a6b2e;
   font-weight: 700;
 }
 .dot {

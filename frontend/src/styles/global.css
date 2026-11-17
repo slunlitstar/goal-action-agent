@@ -1,43 +1,44 @@
-/* ============ 设计令牌 · 扁平糖果插画风 ============
-   视觉身份:把"目标"比作一颗颗可拆解的小糖果——明亮、圆润、有明确边界。
-   主色是草莓粉,薄荷绿表达"已完成",晴空蓝表达"进行中",葡萄紫表达"调整",
-   蜜桃橙用于提醒。阴影带暖粉 tint 而不是灰,圆角饱满但按层级区分。 */
+/* ============ 设计令牌 · 莫兰迪药丸插画风 ============
+   视觉身份:把"目标"当作一粒粒药丸/胶囊——低饱和、圆润、柔和边界,像药房货架上的
+   胶囊,整齐、克制、让人安心。整屏用莫兰迪色:桉绿、雾蓝、石膏、炭灰、苔绿。
+   主色是雾青桉绿(胶囊的青色),桉绿表达"已完成",雾蓝表达"待开始",薰衣草表达
+   "待确认",陶土表达"部分完成",豆沙红表达"受阻"。阴影柔和带暖灰 tint,不用高饱和糖果色。 */
 
 :root {
   /* 底色与文字 */
-  --bg: #fff7f2;
+  --bg: #f3f0e7;
   --surface: #ffffff;
-  --surface-2: #fffbf8;
-  --ink: #46233b;
-  --ink-soft: #93798c;
-  --ink-faint: #c6aebe;
-  --line: #f3e2e9;
+  --surface-2: #faf8f1;
+  --ink: #2e3634;
+  --ink-soft: #66706c;
+  --ink-faint: #9aa39e;
+  --line: #e6e1d4;
 
-  /* 糖果色板 */
-  --pink: #ff6b9d;
-  --pink-deep: #ee4e86;
-  --pink-soft: #ffe3ec;
-  --mint: #35c79a;
-  --mint-deep: #24a87f;
-  --mint-soft: #ddf7ec;
-  --sky: #4fb2f6;
-  --sky-soft: #e2f2fe;
-  --lilac: #9a7bf5;
-  --lilac-soft: #ece5fe;
-  --peach: #ffa85c;
-  --peach-soft: #ffebd9;
-  --butter: #ffce5c;
-  --butter-soft: #fff4d6;
-  --rose: #ff8799;
-  --rose-soft: #ffe6ea;
+  /* 莫兰迪色板 */
+  --pink: #6e8b84; /* 品牌主色:雾青桉绿(药丸胶囊的青色) */
+  --pink-deep: #56706a;
+  --pink-soft: #dde7e3;
+  --mint: #8fae8e; /* 已完成:桉绿 */
+  --mint-deep: #6e8f6d;
+  --mint-soft: #e1e9de;
+  --sky: #8fa9bf; /* 待开始:雾蓝 */
+  --sky-soft: #e3eaf1;
+  --lilac: #a99bc0; /* 待确认:薰衣草 */
+  --lilac-soft: #e9e4f0;
+  --peach: #c9a26e; /* 部分完成:陶土 */
+  --peach-soft: #f3e9d8;
+  --butter: #e3c98e; /* 提醒:奶油黄 */
+  --butter-soft: #f5eedd;
+  --rose: #c08585; /* 受阻:豆沙红 */
+  --rose-soft: #f0e2e2;
 
   /* 形状与阴影 */
-  --radius-lg: 22px;
-  --radius-md: 16px;
-  --radius-sm: 12px;
+  --radius-lg: 24px;
+  --radius-md: 18px;
+  --radius-sm: 13px;
   --radius-pill: 999px;
-  --shadow-soft: 0 8px 24px rgba(238, 78, 134, 0.1);
-  --shadow-pop: 0 14px 34px rgba(238, 78, 134, 0.18);
+  --shadow-soft: 0 8px 22px rgba(70, 84, 78, 0.08);
+  --shadow-pop: 0 16px 36px rgba(70, 84, 78, 0.14);
 
   /* 字体 */
   --font-display: 'Baloo 2', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
@@ -46,7 +47,7 @@
     system-ui, -apple-system, sans-serif;
 
   /* 触控与安全区 */
-  --nav-h: 60px;
+  --nav-h: 78px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -144,10 +145,10 @@ select {
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: 20px 20px calc(var(--nav-h) + var(--safe-bottom) + 24px);
+  padding: 20px 20px calc(var(--nav-h) + var(--safe-bottom) + 20px);
 }
 
-/* 通用按钮:糖果胶囊 */
+/* 通用按钮:药丸胶囊(扁平实色,不用高饱和渐变) */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -167,9 +168,12 @@ select {
   transform: scale(0.97);
 }
 .btn-primary {
-  background: linear-gradient(135deg, var(--pink) 0%, var(--pink-deep) 100%);
-  color: #fff;
+  background: var(--pink);
+  color: #f7f4ec;
   box-shadow: var(--shadow-soft);
+}
+.btn-primary:active {
+  background: var(--pink-deep);
 }
 .btn-primary:disabled {
   background: var(--ink-faint);
@@ -257,7 +261,7 @@ select {
   min-height: 88px;
 }
 .field-error {
-  color: #d84a63;
+  color: #a8635e;
   font-size: 13px;
 }
 .field-hint {

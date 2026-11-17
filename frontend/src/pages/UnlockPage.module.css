@@ -6,7 +6,7 @@
   padding: 24px;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(160deg, #ffe9f1 0%, var(--bg) 46%, #eaf6ff 100%);
+  background: linear-gradient(160deg, #e9e4d8 0%, var(--bg) 46%, #dfe7e4 100%);
 }
 
 .blobA,
@@ -37,24 +37,34 @@
   max-width: 380px;
   background: var(--surface);
   border-radius: 28px;
-  padding: 28px 26px 24px;
+  padding: 30px 26px 24px;
   box-shadow: var(--shadow-pop);
   text-align: center;
 }
 
-.hero {
-  max-width: 210px;
-  margin: 0 auto 4px;
+.logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
 }
 
 .brand {
-  font-size: 28px;
+  font-size: 27px;
+}
+
+.slogan {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--pink-deep);
+  letter-spacing: 0.02em;
 }
 
 .tagline {
   margin: 6px 0 22px;
   color: var(--ink-soft);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 .form {

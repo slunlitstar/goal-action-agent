@@ -1,22 +1,22 @@
 import type { ThemeConfig } from 'antd';
 
-/** Ant Design 6 主题:对齐糖果色 token,只做基础控件的中性底座,视觉个性在 CSS Modules 里。 */
+/** Ant Design 6 主题:对齐莫兰迪药丸 token,只做基础控件的中性底座,视觉个性在 CSS Modules 里。 */
 export const theme: ThemeConfig = {
   token: {
-    colorPrimary: '#ff6b9d',
-    colorInfo: '#4fb2f6',
-    colorSuccess: '#35c79a',
-    colorWarning: '#ffa85c',
-    colorError: '#ff8799',
-    colorTextBase: '#46233b',
-    colorText: '#46233b',
-    colorTextSecondary: '#93798c',
-    colorBorder: '#f3e2e9',
-    colorBorderSecondary: '#f3e2e9',
+    colorPrimary: '#6e8b84',
+    colorInfo: '#8fa9bf',
+    colorSuccess: '#8fae8e',
+    colorWarning: '#c9a26e',
+    colorError: '#c08585',
+    colorTextBase: '#2e3634',
+    colorText: '#2e3634',
+    colorTextSecondary: '#66706c',
+    colorBorder: '#e6e1d4',
+    colorBorderSecondary: '#e6e1d4',
     colorBgContainer: '#ffffff',
     colorBgElevated: '#ffffff',
-    borderRadius: 12,
-    borderRadiusLG: 18,
+    borderRadius: 13,
+    borderRadiusLG: 20,
     fontFamily:
       "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif",
     fontSize: 16,
@@ -33,16 +33,16 @@ export const theme: ThemeConfig = {
       borderRadiusLG: 24,
     },
     Switch: {
-      colorPrimary: '#ff6b9d',
+      colorPrimary: '#6e8b84',
     },
     Segmented: {
-      itemSelectedBg: '#ff6b9d',
-      itemSelectedColor: '#ffffff',
-      trackBg: '#f6e7ee',
+      itemSelectedBg: '#6e8b84',
+      itemSelectedColor: '#f7f4ec',
+      trackBg: '#e9e4d8',
       borderRadius: 999,
     },
     Progress: {
-      defaultColor: '#ff6b9d',
+      defaultColor: '#6e8b84',
     },
   },
 };

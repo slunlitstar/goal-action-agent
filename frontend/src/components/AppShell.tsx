@@ -10,7 +10,7 @@ export function AppShell() {
   if (sessionLoading) {
     return (
       <div className={styles.splash}>
-        <div className={styles.candy} aria-hidden="true" />
+        <div className={styles.capsule} aria-hidden="true" />
         <p className={styles.splashText}>加载中…</p>
       </div>
     );

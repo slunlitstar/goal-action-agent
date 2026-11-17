@@ -4,7 +4,7 @@
   gap: 16px;
   padding: 18px;
   overflow: hidden;
-  background: linear-gradient(140deg, #fff0f6 0%, #ffffff 70%);
+  background: linear-gradient(140deg, #efe9dc 0%, #ffffff 70%);
 }
 
 .heroIll {
@@ -144,6 +144,6 @@
 }
 .badChip {
   background: var(--rose-soft);
-  color: #d84a63;
+  color: #a8635e;
   flex-shrink: 0;
 }

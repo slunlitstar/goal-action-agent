@@ -18,20 +18,22 @@
   background: var(--bg);
 }
 
-.candy {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #ff8fb4, var(--pink) 60%, var(--pink-deep));
+/* 加载态:一颗被拿起来的双色胶囊 */
+.capsule {
+  width: 54px;
+  height: 25px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6e8b84 0 50%, #e3c98e 50% 100%);
+  box-shadow: var(--shadow-soft);
   animation: bounce 0.9s ease-in-out infinite alternate;
 }
 
 @keyframes bounce {
   from {
-    transform: translateY(0);
+    transform: translateY(0) rotate(-6deg);
   }
   to {
-    transform: translateY(-8px);
+    transform: translateY(-8px) rotate(6deg);
   }
 }
 

@@ -293,7 +293,7 @@ export function GoalDetailPage() {
                   <span className={styles.timelineDot} />
                   <div className={styles.timelineBody}>
                     <span className={styles.timelineHead}>
-                      <span className="chip" style={{ background: 'var(--lilac-soft)', color: '#6b4fd6' }}>
+                      <span className="chip" style={{ background: 'var(--lilac-soft)', color: '#6e5f86' }}>
                         {ACTION_LABEL[c.action]}
                       </span>
                       <span className={styles.timelineTime}>{fmtTime(c.created_at)}</span>

@@ -68,7 +68,7 @@
 }
 
 .conflict:not(.selected) .dayNum {
-  color: #d84a63;
+  color: #a8635e;
 }
 
 .detail {
@@ -96,7 +96,7 @@
 
 .conflictNote {
   font-size: 13px;
-  color: #d84a63;
+  color: #a8635e;
   background: var(--rose-soft);
   border-radius: var(--radius-sm);
   padding: 8px 12px;

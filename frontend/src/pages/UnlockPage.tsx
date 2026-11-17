@@ -4,7 +4,7 @@ import { App as AntApp, Input } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { api, isApiError, MOCK_PASSWORD_HINT, USE_MOCK } from '../api';
 import { useApp } from '../store/AppContext';
-import { HeroIllustration } from '../components/Illustrations';
+import { PillLogo } from '../components/Illustrations';
 import styles from './UnlockPage.module.css';
 
 export function UnlockPage() {
@@ -40,11 +40,12 @@ export function UnlockPage() {
       <div className={styles.blobB} aria-hidden="true" />
 
       <div className={styles.card}>
-        <div className={styles.hero}>
-          <HeroIllustration />
+        <div className={styles.logo}>
+          <PillLogo size={72} />
         </div>
         <h1 className={styles.brand}>目标行动</h1>
-        <p className={styles.tagline}>把目标拆成一颗颗小糖果,每天吃掉一颗。</p>
+        <p className={styles.slogan}>好多任务，药丸啦</p>
+        <p className={styles.tagline}>把目标拆成一粒粒胶囊，每天吞下一颗。</p>
 
         <form onSubmit={onSubmit} className={styles.form}>
           <label htmlFor="unlock-password" className="visually-hidden">

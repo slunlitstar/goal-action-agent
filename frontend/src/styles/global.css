@@ -303,7 +303,9 @@ select {
 
 /* ============ 动效:路由转场 + 微交互 ============ */
 
-/* 路由 View Transition:页面内容轻微上浮淡入,底部导航不参与动画 */
+/* 路由 View Transition:页面内容轻微上浮淡入,底部导航不参与动画。
+   注意:底栏页签切换本身不触发转场(见 BottomNav),否则导航会被拍成快照、
+   滑块药丸就只能"闪一下"而不是真的滑过去 */
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(page) {
     animation: vt-page-out 160ms ease both;

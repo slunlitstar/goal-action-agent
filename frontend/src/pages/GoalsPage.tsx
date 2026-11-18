@@ -11,7 +11,7 @@ import styles from './GoalsPage.module.css';
 
 function GoalCard({ goal }: { goal: Goal }) {
   return (
-    <Link to={`/goals/${goal.id}`} className={`${styles.goalCard} card pressable`}>
+    <Link viewTransition to={`/goals/${goal.id}`} className={`${styles.goalCard} card pressable`}>
       <div className={styles.goalHead}>
         <span className={`chip ${goal.status === 'active' ? styles.activeChip : styles.draftChip}`}>
           {goal.status === 'active' ? '进行中' : '草稿'}
@@ -50,7 +50,7 @@ export function GoalsPage() {
           value={view}
           onChange={(v) => setView(v as 'list' | 'calendar')}
         />
-        <Link to="/goals/new" className={`btn btn-primary ${styles.newBtn}`}>
+        <Link viewTransition to="/goals/new" className={`btn btn-primary ${styles.newBtn}`}>
           <PlusOutlined /> 新建
         </Link>
       </div>
@@ -78,7 +78,7 @@ export function GoalsPage() {
                 <EmptyIllustration kind="goal" />
               </div>
               <p>还没有目标,从一个小目标开始吧。</p>
-              <Link to="/goals/new" className="btn btn-primary" style={{ marginTop: 12 }}>
+              <Link viewTransition to="/goals/new" className="btn btn-primary" style={{ marginTop: 12 }}>
                 <PlusOutlined /> 创建目标
               </Link>
             </div>

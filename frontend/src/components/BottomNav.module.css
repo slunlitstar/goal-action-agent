@@ -12,6 +12,8 @@
   border-radius: var(--radius-pill);
   box-shadow: 0 12px 30px rgba(46, 54, 52, 0.26);
   z-index: 30;
+  /* 路由转场时底栏保持不动 */
+  view-transition-name: bottom-nav;
 }
 
 .item {

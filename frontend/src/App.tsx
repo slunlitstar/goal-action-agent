@@ -1,5 +1,6 @@
-import { Route, Routes } from 'react-router-dom';
+import { createBrowserRouter, Outlet } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { AppProvider } from './store/AppContext';
 import { UnlockPage } from './pages/UnlockPage';
 import { HomePage } from './pages/HomePage';
 import { GoalsPage } from './pages/GoalsPage';
@@ -9,19 +10,32 @@ import { ChatPage } from './pages/ChatPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
-export function App() {
+/** 根布局:把会话/版本号上下文挂在 router 内部,useNavigate 才可用。 */
+function RootLayout() {
   return (
-    <Routes>
-      <Route path="/unlock" element={<UnlockPage />} />
-      <Route element={<AppShell />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/goals" element={<GoalsPage />} />
-        <Route path="/goals/new" element={<GoalNewPage />} />
-        <Route path="/goals/:id" element={<GoalDetailPage />} />
-        <Route path="/chat" element={<ChatPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-      </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <AppProvider>
+      <Outlet />
+    </AppProvider>
   );
 }
+
+export const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      { path: 'unlock', element: <UnlockPage /> },
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'goals', element: <GoalsPage /> },
+          { path: 'goals/new', element: <GoalNewPage /> },
+          { path: 'goals/:id', element: <GoalDetailPage /> },
+          { path: 'chat', element: <ChatPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]);

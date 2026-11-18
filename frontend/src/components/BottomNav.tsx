@@ -17,6 +17,7 @@ export function BottomNav() {
           key={t.to}
           to={t.to}
           end={t.to === '/'}
+          viewTransition
           className={({ isActive }) => `${styles.item} ${isActive ? styles.active : ''}`}
         >
           <span className={styles.icon}>{t.icon}</span>

@@ -6,6 +6,8 @@
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
+  /* 路由转场时页面内容单独成组做淡入上浮 */
+  view-transition-name: page;
 }
 
 .splash {

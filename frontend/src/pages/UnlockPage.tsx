@@ -22,7 +22,7 @@ export function UnlockPage() {
       await run(api.createSession(password));
       await refreshSession();
       message.success('已解锁');
-      navigate('/', { replace: true });
+      navigate('/', { replace: true, viewTransition: true });
     } catch (err) {
       if (isApiError(err)) {
         message.error(err.message);
@@ -43,9 +43,7 @@ export function UnlockPage() {
         <div className={styles.logo}>
           <PillLogo size={72} />
         </div>
-        <h1 className={styles.brand}>目标行动</h1>
         <p className={styles.slogan}>好多任务，药丸啦</p>
-        <p className={styles.tagline}>把目标拆成一粒粒胶囊，每天吞下一颗。</p>
 
         <form onSubmit={onSubmit} className={styles.form}>
           <label htmlFor="unlock-password" className="visually-hidden">

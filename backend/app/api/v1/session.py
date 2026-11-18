@@ -29,7 +29,11 @@ def _digest(value: str) -> str:
 def authenticated(request: Request) -> bool:
     settings = get_settings()
     if not settings.access_password:
-        return not settings.is_production and request.client.host in ("127.0.0.1", "::1", "testclient")
+        local_hosts = {"localhost", "127.0.0.1", "::1"}
+        if settings.app_env == "test":
+            local_hosts.add("testserver")
+        return (not settings.is_production and request.client.host in ("127.0.0.1", "::1", "testclient")
+                and request.url.hostname in local_hosts)
     token = request.cookies.get(COOKIE, "")
     with _lock:
         now = time.monotonic()

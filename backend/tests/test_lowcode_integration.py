@@ -297,3 +297,7 @@ def test_duplicate_budget_dates_are_422_not_database_error(client):
         "replace_existing_budget": False})
     assert res.status_code == 422
     assert client.get(API + "/goals").json()["data"]["goals"] == []
+
+
+def test_passwordless_development_rejects_nonlocal_host(client):
+    assert client.get(API + "/goals", headers={"Host": "untrusted.example"}).status_code == 401

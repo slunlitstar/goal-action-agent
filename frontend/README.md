@@ -35,7 +35,7 @@ npm run dev        # 启动开发服务器，浏览器打开 http://localhost:51
 2. **信封格式**：成功 `{ "data": ..., "meta": {...} }`；失败 `{ "error": { "code": "...", "message": "..." }, "meta": {...} }`，用非 2xx 状态码。
 3. **`meta.revision`**：每个响应都要带当前 revision；前端用最近一次拿到的值作为写请求的 `base_revision`，对不上时后端返回 `409`，前端会提示「期间有新进度」并刷新。
 4. **登录态**：未解锁时 `GET /session` 返回 `{ authenticated: false }`，其余接口返回 `401`；前端见到 `401` 会跳回 `/unlock`，解锁走 `POST /session`。
-5. **幂等**：`POST` / `PATCH` 会带 `Idempotency-Key` 头，后端做去重即可，不做也能跑。
+5. **幂等**：`POST` / `PATCH` 会带 `Idempotency-Key` 头；初始链路后端必须去重。同一操作重试复用原键，执行中或请求内容冲突返回 409，不能靠重复点击自动重调云端。
 6. **CORS 不用管**：联调用 Vite 代理，同源；真正部署时由 Nginx 之类做同样的反向代理。
 
 改字段名之前先和前端、队长同步——类型是照着 `contracts/openapi.json` 写的。

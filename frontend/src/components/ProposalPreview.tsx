@@ -16,12 +16,16 @@ export function ProposalPreview({
   onReject?: () => void;
   acceptLabel?: string;
 }) {
-  const feasible = proposal.outcome === 'feasible';
+  const feasible = proposal.outcome === 'feasible' && proposal.can_accept;
+  const unknownWorkload = proposal.capacity.conflicts.some((c) => c.code === 'WORKLOAD_UNKNOWN');
+  const heading = proposal.outcome === 'needs_clarification'
+    ? '需要补充信息'
+    : feasible ? '可以确认候选计划' : proposal.outcome === 'infeasible' ? '当前约束下不可行' : '候选未通过校验';
 
   return (
     <div className={styles.wrap}>
       <div className={`${styles.banner} ${feasible ? styles.ok : styles.bad}`}>
-        <span className={styles.bannerTitle}>{feasible ? '容量充足,可以确认' : '容量不足,需要调整'}</span>
+        <span className={styles.bannerTitle}>{heading}</span>
         <span className={styles.bannerSub}>
           {proposal.summary}
         </span>
@@ -29,7 +33,7 @@ export function ProposalPreview({
 
       <div className={styles.metrics}>
         <div className={styles.metric}>
-          <span className={`num ${styles.metricNum}`}>{proposal.capacity.required_remaining_minutes}</span>
+          <span className={`num ${styles.metricNum}`}>{unknownWorkload ? '待核算' : proposal.capacity.required_remaining_minutes}</span>
           <span className={styles.metricLabel}>剩余任务(分钟)</span>
         </div>
         <div className={styles.metric}>
@@ -38,11 +42,17 @@ export function ProposalPreview({
         </div>
         <div className={styles.metric}>
           <span className={`num ${styles.metricNum} ${proposal.capacity.deficit_minutes > 0 ? styles.deficit : ''}`}>
-            {proposal.capacity.deficit_minutes}
+            {unknownWorkload ? '待核算' : proposal.capacity.deficit_minutes}
           </span>
           <span className={styles.metricLabel}>缺口(分钟)</span>
         </div>
       </div>
+
+      {proposal.capacity.conflicts.length > 0 && (
+        <ul className={styles.reasons}>
+          {proposal.capacity.conflicts.map((c, i) => <li key={`${c.code}-${i}`}>{c.message}</li>)}
+        </ul>
+      )}
 
       {proposal.reasons.length > 0 && (
         <ul className={styles.reasons}>

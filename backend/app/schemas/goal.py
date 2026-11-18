@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import DayBudget
 from app.schemas.proposal import ProposalSummary
@@ -35,6 +35,13 @@ class GoalCreate(BaseModel):
     deadline: date
     available_minutes_by_date: list[DayBudget] = Field(min_length=1, max_length=366)
     replace_existing_budget: bool
+
+    @model_validator(mode="after")
+    def unique_budget_dates(self):
+        days = [budget.date for budget in self.available_minutes_by_date]
+        if len(set(days)) != len(days):
+            raise ValueError("每日预算日期不能重复。")
+        return self
 
 
 class GoalPatch(BaseModel):

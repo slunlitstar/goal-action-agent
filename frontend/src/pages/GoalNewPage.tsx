@@ -48,6 +48,7 @@ export function GoalNewPage() {
       return;
     }
     setStep('generating');
+    let createdGoalId: string | null = null;
     try {
       const created = await run(
         api.createGoal({
@@ -59,6 +60,8 @@ export function GoalNewPage() {
           replace_existing_budget: replaceBudget,
         }),
       );
+      createdGoalId = created.data.id;
+      setGoalId(createdGoalId);
       const prop = await run(
         api.generateProposal(created.data.id, {
           base_revision: created.meta.revision,
@@ -71,7 +74,10 @@ export function GoalNewPage() {
       setStep('preview');
     } catch (e) {
       message.error(isApiError(e) ? e.message : '生成计划失败,请重试。');
-      setStep('form');
+      // The goal is already persisted. Retry from its detail page instead of
+      // creating a second goal after a model/network failure.
+      if (createdGoalId) navigate(`/goals/${createdGoalId}`, { replace: true });
+      else setStep('form');
     }
   }
 

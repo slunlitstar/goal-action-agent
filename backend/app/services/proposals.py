@@ -12,8 +12,9 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
+from pydantic import ValidationError
 
 from app.adapters.base import InternalPlanCandidate
 from app.adapters.factory import get_planner
@@ -22,6 +23,7 @@ from app.core.errors import (
     ConflictError,
     NotFoundError,
     ValidationAppError,
+    ExternalFailureError,
 )
 from app.core.meta import server_now
 from app.db.models import (
@@ -31,7 +33,7 @@ from app.db.models import (
     PlanProposal,
     Task,
 )
-from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput
+from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput, PlanProposal as PublicPlanProposal
 from app.services import goals as goals_service, workspace
 
 
@@ -93,7 +95,7 @@ def _assemble_payload(
     occupancy: dict[date, int],
 ) -> dict:
     """把内部候选转换为对外 PlanProposal，后端重算容量并生成任务 ID。"""
-    assembled: list[tuple[str, dict]] = []
+    assembled: list[tuple[str, object, dict]] = []
     day_load: dict[date, int] = defaultdict(int)
 
     for internal in candidate.tasks:
@@ -141,16 +143,22 @@ def _assemble_payload(
                 }
             )
 
-    # 总需求以适配器给出的目标总剩余量为准（含未排上的部分），
-    # 缺失时退回按已组装任务求和
+    # Five-field low-code output has no structured total for empty-task branches.
+    # Never extract a supposedly authoritative total from natural-language reasons.
     total_required = candidate.total_required_minutes
     if total_required <= 0:
         total_required = sum(
             internal.estimated_minutes for _, internal, _ in assembled
         )
+    if total_required == 0 and not assembled:
+        conflicts.append({
+            "code": "WORKLOAD_UNKNOWN",
+            "message": "候选未提供可独立计算的结构化工作量；需求与缺口数字暂不可用，请阅读结论及说明。",
+            "task_ids": [],
+        })
     total_available = sum(
         max(0, budget_map.get(day, 0) - occupancy.get(day, 0))
-        for day in budget_map
+        for day in budget_map if today <= day <= goal.deadline
     )
     deficit = max(0, total_required - total_available)
     can_accept = (
@@ -171,7 +179,9 @@ def _assemble_payload(
         "summary": candidate.summary,
         "can_accept": can_accept,
         "outcome": candidate.outcome,
-        "reasons": candidate.reasons,
+        # Existing public contract has no questions field. Preserve clarification
+        # questions in its reasons array rather than silently dropping them.
+        "reasons": [*candidate.reasons, *("待补充：" + q for q in candidate.questions)],
         "changes": changes,
         "capacity": {
             "required_remaining_minutes": total_required,
@@ -193,6 +203,8 @@ async def generate_proposal(
     goal = db.scalar(select(Goal).where(Goal.id == goal_id))
     if goal is None:
         raise NotFoundError("目标不存在。", {"goal_id": goal_id})
+    if goal.status != "draft":
+        raise ConflictError("INITIAL_PLAN_EXISTS", "目标已有正式计划，不能再次生成初始计划。")
 
     if payload.kind == "adjust":
         # 调整链路在反馈完成后接入，本轮明确不伪造
@@ -203,7 +215,18 @@ async def generate_proposal(
     today = server_now().date()
     context = _build_context(db, goal, today)
     planner = get_planner(get_settings())
+    # Release the read transaction before waiting on a remote model.
+    db.rollback()
     candidate = await planner.generate_initial_plan(context)
+
+    # The model may have taken seconds: reject stale workspace/date snapshots.
+    db.expire_all()
+    goals_service.check_base_revision(db, payload.base_revision)
+    goal = db.get(Goal, goal_id)
+    if goal is None:
+        raise NotFoundError("目标不存在。")
+    if goal.status != "draft" or server_now().date() != today:
+        raise ConflictError("REVISION_CONFLICT", "生成期间目标状态或日期已变化，请重新生成。")
 
     budget_rows = db.scalars(select(AvailabilityDay)).all()
     budget_map = {row.day_date: row.available_minutes for row in budget_rows}
@@ -229,6 +252,10 @@ async def generate_proposal(
         "applied_revision": None,
         **assembled,
     }
+    try:
+        PublicPlanProposal.model_validate(proposal_data)
+    except ValidationError:
+        raise ExternalFailureError("候选无法映射为共享草案契约；未保存草案。") from None
     db.add(
         PlanProposal(
             id=proposal_id,
@@ -262,6 +289,9 @@ def _revalidate_for_accept(db: Session, record: PlanProposal) -> None:
     budget_rows = db.scalars(select(AvailabilityDay)).all()
     budget_map = {row.day_date: row.available_minutes for row in budget_rows}
     occupancy = _occupancy_map(db)
+    goal = db.get(Goal, record.goal_id)
+    if goal is None or goal.status != "draft":
+        raise ConflictError("INITIAL_PLAN_EXISTS", "目标状态已变化，请刷新。")
 
     day_load: dict[date, int] = defaultdict(int)
     for change in record.payload["changes"]:
@@ -269,6 +299,8 @@ def _revalidate_for_accept(db: Session, record: PlanProposal) -> None:
         day_load[day] += change["after"]["estimated_minutes"]
 
     for day, load in day_load.items():
+        if not server_now().date() <= day <= goal.deadline:
+            raise ConflictError("DATE_OUT_OF_RANGE", "草案日期已过期或超出截止日，请重新生成。")
         if load + occupancy.get(day, 0) > budget_map.get(day, 0):
             raise ConflictError(
                 "CAPACITY_CONFLICT",
@@ -298,6 +330,10 @@ def accept_proposal(
             "草案生成后数据已变化或版本过期，请刷新后重新生成。",
             {"current_revision": current_revision},
         )
+    goals_service.check_base_revision(db, current_revision)
+    db.refresh(record)
+    if record.status != "pending":
+        raise ConflictError("PROPOSAL_NOT_PENDING", "草案已由另一操作处理，请刷新。")
     if not record.payload.get("can_accept"):
         raise ValidationAppError(
             "该草案不可接受，请查看容量冲突或缺口说明。"
@@ -326,21 +362,20 @@ def accept_proposal(
         task_count += 1
 
     goal.status = "active"
+    new_revision = workspace.bump_revision(db)
     db.add(
         ChangeRecord(
             goal_id=goal.id,
-            kind="initial_accepted",
+            kind="initial_plan_accepted",
             summary=record.payload["summary"],
-            payload={"proposal_id": record.id, "task_count": task_count},
+            payload={"proposal_id": record.id, "task_count": task_count, "revision": new_revision},
         )
     )
 
     record.status = "accepted"
     record.applied_at = server_now()
-    new_revision = workspace.bump_revision(db)
-    record.applied_revision = new_revision
-    record.payload["status"] = "accepted"
-    record.payload["applied_revision"] = new_revision
+    # Plain JSON columns do not track in-place mutations.
+    record.payload = {**record.payload, "status": "accepted", "applied_revision": new_revision}
     db.commit()
 
     return (
@@ -364,10 +399,14 @@ def reject_proposal(
             f"草案当前状态为 {record.status}，无法拒绝。",
             {"status": record.status},
         )
-    record.status = "rejected"
-    record.payload["status"] = "rejected"
+    rejected_payload = {**record.payload, "status": "rejected"}
+    changed = db.execute(update(PlanProposal).where(
+        PlanProposal.id == record.id, PlanProposal.status == "pending"
+    ).values(status="rejected", payload=rejected_payload).execution_options(synchronize_session=False))
+    if changed.rowcount != 1:
+        raise ConflictError("PROPOSAL_NOT_PENDING", "草案已由另一操作处理，请刷新。")
     db.commit()  # 拒绝不提升 revision
     return (
-        {"ok": True, "message": "已拒绝草案，原计划保持不变。"},
+        rejected_payload,
         workspace.get_revision(db),
     )

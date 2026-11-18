@@ -4,6 +4,8 @@
 本版目标：在不依赖真实平台密钥的前提下，先按交接协议预留 AgentArts 适配器边界，
 用 MockAdapter 跑通「创建目标 → 生成初始计划草案 → 接受确认」首条链路。
 
+2026-11-18 联调更新：独立分支已新增低代码适配器、页面必要查询与请求保护，完成一次真实页面生成→确认→刷新读回。后端 25 项、调用器 24 项测试通过。默认仍为 Mock，旧适配器保留；详情、启动方法和未实现范围见[低代码联调记录](低代码联调记录.md)。下文 Mock 骨架说明保留作背景，当前能力以联调记录为准。
+
 - 语言/运行时：Python 3.12（要求 `>=3.12,<3.13`）
 - 框架：FastAPI + Pydantic v2
 - 存储：SQLite + SQLAlchemy 2 + Alembic 迁移
@@ -72,7 +74,7 @@ uv run pytest -v
 
 见 `.env.example`。要点：
 
-- `PLANNER_PROVIDER`：`mock`（默认）或 `agentarts`。
+- `PLANNER_PROVIDER`：`mock`（默认）、`agentarts`（旧 Managed）或 `lowcode`（新工作流）。`lowcode` 仅读取独立 `LOWCODE_CONFIG_FILE`。
 - `AGENTARTS_ENDPOINT`：只填 HTTPS 域名，不含路径/端口，调用路径由后端拼接。
 - 真实密钥仅通过环境变量或本地 `.env` 注入，`.env` 已被忽略，绝不写入仓库。
 
@@ -92,5 +94,4 @@ uv run pytest -v
   但真实入站 API Key 尚未交接，**当前未实际连通，默认走 mock，不伪称已接通**。
 - 拿到密钥后：切换 `PLANNER_PROVIDER=agentarts`，重跑 normal / infeasible /
   clarification 三类案例，再通知队长联调。
-- 后续范围：幂等中间件完整流程、会话门禁、设置与隐私、SSRF 防护、
-  日历、聊天、反馈与调整链路。
+- 初始链路幂等与演示会话门禁已在联调分支补充；设置与隐私、日历、聊天、反馈与调整等后续范围见联调记录，不代表整个后端已完成。

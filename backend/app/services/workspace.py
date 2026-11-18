@@ -14,7 +14,8 @@ _SINGLETON_ID = 1
 
 def ensure_workspace(db: Session) -> WorkspaceState:
     """确保单行工作区状态存在，首次访问时初始化为 revision=0。"""
-    state = db.scalar(select(WorkspaceState).where(WorkspaceState.id == _SINGLETON_ID))
+    state = db.scalar(select(WorkspaceState).where(WorkspaceState.id == _SINGLETON_ID)
+                      .execution_options(populate_existing=True))
     if state is None:
         state = WorkspaceState(id=_SINGLETON_ID, revision=0)
         db.add(state)

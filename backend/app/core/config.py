@@ -19,7 +19,8 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 
 # 在读取配置前加载本地 .env（若存在）
-load_dotenv(BASE_DIR / ".env")
+if os.getenv("APP_LOAD_DOTENV", "true").lower() != "false":
+    load_dotenv(BASE_DIR / ".env")
 
 
 class Settings:
@@ -34,9 +35,10 @@ class Settings:
         default_db = f"sqlite:///{(DATA_DIR / 'app.db').as_posix()}"
         self.database_url: str = os.getenv("DATABASE_URL", default_db)
 
-        # 模型适配器选择：mock | agentarts
+        # 模型适配器选择：mock | agentarts (Managed) | lowcode
         # 平台入站密钥未交接前默认 mock，不能伪称已接通真实平台
         self.planner_provider: str = os.getenv("PLANNER_PROVIDER", "mock").strip().lower()
+        self.lowcode_config_file: str = os.getenv("LOWCODE_CONFIG_FILE", "").strip()
 
         # AgentArts 平台配置（来源：agentarts/initial-planner/B后端交接.md）
         self.agentarts_endpoint: str = os.getenv("AGENTARTS_ENDPOINT", "").strip()

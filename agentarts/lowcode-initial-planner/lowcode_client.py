@@ -1,6 +1,6 @@
 """Independent AgentArts low-code workflow client; stdlib only.
 
-Document-based protocol implementation, not yet verified against a deployed API.
+Protocol verified against the independently deployed workflow API (2026-11-18).
 Never imports Managed Agents code or reads its configuration/environment.
 """
 from __future__ import annotations
@@ -18,6 +18,10 @@ from urllib import error, parse, request
 
 class LowcodeError(Exception):
     """Safe diagnostic: no credentials, response bodies, or reasoning text."""
+
+
+class LowcodeTimeoutError(LowcodeError):
+    """A timeout is explicit so backends can return HTTP 504 without text matching."""
 
 
 def _bad_json_constant(value):
@@ -270,7 +274,7 @@ class LowcodeConfig:
     def from_file(cls, path):
         try:
             values = strict_json(Path(path).read_text(encoding="utf-8-sig"))
-        except OSError:
+        except (OSError, UnicodeError):
             raise LowcodeError("无法读取独立低代码私密配置；请先初始化并由用户填写。") from None
         allowed = {"invoke_url", "api_key", "auth_type", "timeout_seconds", "max_response_bytes"}
         if not isinstance(values, dict) or set(values) - allowed or values.get("auth_type") != "api_key":
@@ -314,10 +318,10 @@ class LowcodeInitialPlanner:
                 def chunks():
                     while True:
                         if time.monotonic() > deadline:
-                            raise LowcodeError("低代码调用超时；未自动重试。")
+                            raise LowcodeTimeoutError("低代码调用超时；未自动重试。")
                         chunk = response.read1(4096)
                         if time.monotonic() > deadline:
-                            raise LowcodeError("低代码调用超时；未自动重试。")
+                            raise LowcodeTimeoutError("低代码调用超时；未自动重试。")
                         if not chunk:
                             return
                         yield chunk
@@ -327,5 +331,11 @@ class LowcodeInitialPlanner:
             raise
         except error.HTTPError as exc:
             raise LowcodeError("低代码接口HTTP错误：" + str(exc.code) + "；未重试。") from None
-        except (error.URLError, TimeoutError, OSError):
+        except TimeoutError:
+            raise LowcodeTimeoutError("低代码调用超时；未自动重试。") from None
+        except error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise LowcodeTimeoutError("低代码调用超时；未自动重试。") from None
+            raise LowcodeError("低代码接口连接失败；未重试，不输出凭据或原始响应。") from None
+        except OSError:
             raise LowcodeError("低代码接口连接失败或超时；未重试，不输出凭据或原始响应。") from None

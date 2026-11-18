@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date as date_type, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,7 +60,7 @@ class PlanProposal(BaseModel):
     summary: str = Field(min_length=1, max_length=2000)
     can_accept: bool
     outcome: Outcome
-    reasons: list[str]
+    reasons: list[Annotated[str, Field(min_length=1, max_length=1000)]]
     changes: list[TaskChange]
     capacity: Capacity
     provider: ProposalProvider

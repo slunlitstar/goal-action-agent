@@ -87,11 +87,18 @@ export interface TaskChange {
   reason: string;
 }
 
+export interface ValidationConflict {
+  code: string;
+  message: string;
+  task_ids: string[];
+  date?: string | null;
+}
+
 export interface Capacity {
   required_remaining_minutes: number;
   available_minutes: number;
   deficit_minutes: number;
-  conflicts: string[];
+  conflicts: ValidationConflict[];
 }
 
 export interface PlanProposal {

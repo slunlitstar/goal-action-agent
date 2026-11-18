@@ -4,6 +4,9 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import uuid
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pytest
@@ -17,6 +20,9 @@ _tmp_dir = Path(tempfile.mkdtemp(prefix="gaa_test_"))
 _db_file = _tmp_dir / "test.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{_db_file.as_posix()}"
 os.environ["PLANNER_PROVIDER"] = "mock"
+os.environ["APP_ACCESS_PASSWORD"] = ""
+os.environ["APP_ENV"] = "test"
+os.environ["APP_LOAD_DOTENV"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -29,10 +35,27 @@ from app.main import app  # noqa: E402
 Base.metadata.create_all(bind=engine)
 
 
+class ApiClient(TestClient):
+    def request(self, method, url, **kwargs):
+        if method.upper() in ("POST", "PATCH", "DELETE"):
+            headers = dict(kwargs.pop("headers", {}) or {})
+            if not any(k.lower() == "idempotency-key" for k in headers):
+                headers["Idempotency-Key"] = str(uuid.uuid4())
+            kwargs["headers"] = headers
+        return super().request(method, url, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def fixed_clock(monkeypatch):
+    now = datetime(2026, 11, 16, 10, tzinfo=ZoneInfo("Asia/Shanghai"))
+    for module in ("app.services.goals", "app.services.proposals", "app.api.v1.workspace_views"):
+        monkeypatch.setattr(module + ".server_now", lambda: now)
+
+
 @pytest.fixture
 def client() -> TestClient:
     """每个用例前清空所有表，保证用例相互独立。"""
     with engine.begin() as conn:
         for table in reversed(Base.metadata.sorted_tables):
             conn.execute(table.delete())
-    return TestClient(app)
+    return ApiClient(app)

@@ -88,8 +88,14 @@ export class HttpBackend implements Backend {
 
   // goals
   getDashboard() { return this.get<Dashboard>('/dashboard'); }
-  listGoals() { return this.get<Goal[]>('/goals'); }
-  createGoal(input: GoalCreate) { return this.post<Goal>('/goals', input); }
+  async listGoals() {
+    const res = await this.get<{ goals: Goal[] }>('/goals');
+    return { ...res, data: res.data.goals };
+  }
+  async createGoal(input: GoalCreate) {
+    const res = await this.post<GoalDetail>('/goals', input);
+    return { ...res, data: res.data.goal };
+  }
   getGoal(goalId: string) { return this.get<GoalDetail>(`/goals/${goalId}`); }
   patchGoal(goalId: string, input: GoalPatch) { return this.patch<Goal>(`/goals/${goalId}`, input); }
   patchAvailability(input: AvailabilityPatch) { return this.patch<DayBudget[]>('/availability', input); }
@@ -98,7 +104,10 @@ export class HttpBackend implements Backend {
   generateProposal(goalId: string, input: ProposalGenerate) { return this.post<PlanProposal>(`/goals/${goalId}/proposals`, input); }
   getProposal(proposalId: string) { return this.get<PlanProposal>(`/proposals/${proposalId}`); }
   patchProposal(proposalId: string, input: ProposalPatch) { return this.patch<PlanProposal>(`/proposals/${proposalId}`, input); }
-  acceptProposal(proposalId: string, input: AcceptInput) { return this.post<PlanProposal>(`/proposals/${proposalId}/accept`, input); }
+  async acceptProposal(proposalId: string, input: AcceptInput) {
+    const res = await this.post<{ proposal: PlanProposal; goal_detail: GoalDetail }>(`/proposals/${proposalId}/accept`, input);
+    return { ...res, data: res.data.proposal };
+  }
   rejectProposal(proposalId: string, input: RejectInput) { return this.post<PlanProposal>(`/proposals/${proposalId}/reject`, input); }
 
   // feedback
@@ -112,7 +121,10 @@ export class HttpBackend implements Backend {
   getCalendar(goalId: string, from: string, to: string) {
     return this.get<CalendarData>(`/calendar?goal_id=${goalId}&from=${from}&to=${to}`);
   }
-  listChanges(goalId: string) { return this.get<ChangeRecord[]>(`/goals/${goalId}/changes`); }
+  async listChanges(goalId: string) {
+    const res = await this.get<{ changes: ChangeRecord[] }>(`/goals/${goalId}/changes`);
+    return { ...res, data: res.data.changes };
+  }
 
   // settings & model configs
   getSettings() { return this.get<WorkspaceSettings>('/settings'); }

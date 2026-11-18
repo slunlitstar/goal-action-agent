@@ -83,7 +83,7 @@ def test_reject_does_not_change_plan(client: TestClient) -> None:
         f"{API}/proposals/{proposal['id']}/reject", json={}
     )
     assert r.status_code == 200
-    assert r.json()["data"]["ok"] is True
+    assert r.json()["data"]["status"] == "rejected"
 
     detail = client.get(f"{API}/goals/{goal_id}").json()["data"]
     assert detail["tasks"] == []

@@ -1,12 +1,12 @@
 """目标服务：创建、列表、详情与共享预算 upsert。"""
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationAppError
 from app.core.meta import server_now
-from app.db.models import AvailabilityDay, Goal, PlanProposal
+from app.db.models import AvailabilityDay, Goal, PlanProposal, WorkspaceState
 from app.schemas.goal import GoalCreate
 from app.services import workspace
 from app.services.serializers import (
@@ -20,7 +20,11 @@ from app.services.serializers import (
 def check_base_revision(db: Session, base_revision: int) -> None:
     """核对调用方版本，过期返回 409。"""
     current = workspace.get_revision(db)
-    if base_revision != current:
+    # Conditional write also serializes SQLite writers until this transaction ends.
+    locked = db.execute(update(WorkspaceState).where(
+        WorkspaceState.id == 1, WorkspaceState.revision == base_revision
+    ).values(revision=WorkspaceState.revision).execution_options(synchronize_session=False))
+    if base_revision != current or locked.rowcount != 1:
         raise ConflictError(
             "REVISION_CONFLICT",
             f"数据版本已过期，请刷新后重试（当前 revision={current}）。",

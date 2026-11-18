@@ -4,8 +4,6 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.adapters.factory import get_planner
-from app.core.config import get_settings
 from app.core.meta import envelope
 from app.db.session import get_db
 from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput
@@ -21,19 +19,19 @@ async def generate_proposal(
     db: Session = Depends(get_db),
 ) -> dict:
     data, revision = await proposals_service.generate_proposal(db, goal_id, payload)
-    planner = get_planner(get_settings())
     return envelope(
         data,
         revision=revision,
-        provider=planner.provider_name,
-        simulated=planner.simulated,
+        provider=data["provider"],
+        simulated=data["provider"] == "mock",
     )
 
 
 @router.get("/proposals/{proposal_id}")
 def get_proposal(proposal_id: str, db: Session = Depends(get_db)) -> dict:
     data = proposals_service.get_proposal(db, proposal_id)
-    return envelope(data, revision=workspace.get_revision(db), provider=data.get("provider", "none"))
+    return envelope(data, revision=workspace.get_revision(db), provider=data["provider"],
+                    simulated=data["provider"] == "mock")
 
 
 @router.post("/proposals/{proposal_id}/accept")
@@ -43,7 +41,8 @@ def accept_proposal(
     db: Session = Depends(get_db),
 ) -> dict:
     data, new_revision = proposals_service.accept_proposal(db, proposal_id, payload)
-    return envelope(data, revision=new_revision, provider="none")
+    provider = data["proposal"]["provider"]
+    return envelope(data, revision=new_revision, provider=provider, simulated=provider == "mock")
 
 
 @router.post("/proposals/{proposal_id}/reject")
@@ -53,4 +52,4 @@ def reject_proposal(
     db: Session = Depends(get_db),
 ) -> dict:
     data, revision = proposals_service.reject_proposal(db, proposal_id, payload)
-    return envelope(data, revision=revision, provider="none")
+    return envelope(data, revision=revision, provider=data["provider"], simulated=data["provider"] == "mock")

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import date
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,10 +29,11 @@ class InternalPlanCandidate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    outcome: str  # feasible | infeasible | needs_clarification
-    summary: str = Field(min_length=1)
-    reasons: list[str]
-    questions: list[str]
+    outcome: Literal["feasible", "infeasible", "needs_clarification"]
+    summary: str = Field(min_length=1, max_length=2000)
+    reasons: list[Annotated[str, Field(min_length=1, max_length=1000)]]
+    # Prefix added when mapping to public reasons; preserve the 1000-char limit.
+    questions: list[Annotated[str, Field(min_length=1, max_length=996)]]
     tasks: list[InternalPlannerTask]
     # 目标总剩余需求（含未排上的部分）；为 0 时退回按 tasks 求和
     total_required_minutes: int = Field(default=0, ge=0)

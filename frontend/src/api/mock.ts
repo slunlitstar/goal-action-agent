@@ -437,7 +437,7 @@ export class MockBackend implements Backend {
     const required = tasks.filter((t) => t.execution_status !== 'done').reduce((s, t) => s + t.remaining_minutes, 0);
     const available = days.reduce((s, d) => s + d.available_minutes, 0);
     const deficit = Math.max(0, required - available);
-    const conflicts = this.schedule(tasks, days).conflicts;
+    const conflicts = this.schedule(tasks, days).conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] }));
     return { required_remaining_minutes: required, available_minutes: available, deficit_minutes: deficit, conflicts };
   }
 
@@ -477,7 +477,7 @@ export class MockBackend implements Backend {
       required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
       available_minutes: total,
       deficit_minutes: 0,
-      conflicts,
+      conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
     };
 
     return {
@@ -543,7 +543,7 @@ export class MockBackend implements Backend {
       reasons: feasible
         ? ['调整后的排期均在每日预算内。']
         : capacity.conflicts.length
-          ? capacity.conflicts
+          ? capacity.conflicts.map((c) => c.message)
           : [`总可用时间比剩余任务少 ${capacity.deficit_minutes} 分钟。`],
       changes,
       capacity,
@@ -599,7 +599,7 @@ export class MockBackend implements Backend {
         required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
         available_minutes: days.reduce((s, d) => s + d.available_minutes, 0),
         deficit_minutes: 0,
-        conflicts,
+        conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
       };
       p.can_accept = conflicts.length === 0;
       p.outcome = conflicts.length === 0 ? 'feasible' : 'infeasible';

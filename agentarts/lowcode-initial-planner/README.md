@@ -1,11 +1,11 @@
 # 低代码初始规划：第一阶段
 
-更新：2026-11-18。状态：专用DeepSeek官网模型服务已发布并接入原工作流；版本lowcode_v0_2_deepseek已由用户部署，三个分支均完成页面与真实API调用验证及独立本地候选校验。首次API请求曾返回500，后续三分支成功，原因未确定。后端保存闭环和多Agent协作待验证。详见验证记录.md。
+更新：2026-11-18。状态：专用DeepSeek官网模型服务已发布并接入原工作流；版本lowcode_v0_2_deepseek已部署，三个分支均完成独立真实API验证。独立联调分支现已完成一次真实页面调用、后端确认保存与刷新读回；25 项后端测试、24 项调用器测试通过。详见[后端联调记录](../../backend/低代码联调记录.md)。首次API的500根因及多Agent协作仍未验证。
 基线：origin/main 525a462；独立分支 feature/agentarts-lowcode-v1。旧方案完整保留，不切换默认提供方。
 
 ## 本地API调用材料
 
-独立Python调用器与B交接已准备，见[API接入与B交接](API接入与B交接.md)。run.ps1默认离线预览，invoke_lowcode.py仅在显式--live --confirm-billable-call时发送一次请求，不自动重试。lowcode_client.py使用inputs.context、独立API Key与工作流最终SSE事件，不导入旧代码或读取旧环境变量。三个真实API分支已通过，尚未集成B或切换默认提供方。
+独立Python调用器与B交接见[API接入与B交接](API接入与B交接.md)。run.ps1默认离线预览，invoke_lowcode.py仅在显式--live --confirm-billable-call时发送一次请求，不自动重试。lowcode_client.py使用inputs.context、独立API Key与工作流最终SSE事件，不导入旧代码或读取旧环境变量。B集成与正常分支真实保存闭环已在独立联调分支验证；仓库默认提供方仍为 Mock。
 
 ## 最小方案
 

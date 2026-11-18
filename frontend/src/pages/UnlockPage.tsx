@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Input } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
@@ -31,6 +31,24 @@ export function UnlockPage() {
   const [switching, setSwitching] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const logoRef = useRef<HTMLDivElement>(null);
+
+  // 上次选了「真实连接」的话,进来先探一下后端在不在,不在就直说。
+  useEffect(() => {
+    if (mode !== 'real') return;
+    let alive = true;
+    void (async () => {
+      try {
+        await api.getSession();
+      } catch {
+        if (alive) setNotice('连不上后端，先启动 8000 端口的服务。');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // 只在进页面时探一次;切换模式的探测由 onModeChange 负责
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function onModeChange(next: BackendMode) {
     if (next === mode || switching) return;
@@ -80,20 +98,14 @@ export function UnlockPage() {
       <div className={styles.blobA} aria-hidden="true" />
       <div className={styles.blobB} aria-hidden="true" />
 
-      <div className={styles.card}>
-        <div className={styles.logo}>
-          <span className={styles.logoPill} ref={logoRef}>
-            <PillLogo size={72} />
-          </span>
-        </div>
-        <p className={styles.slogan}>好多任务，药丸啦</p>
-
-        <div className={styles.modeRow}>
+      <div className={styles.modeDock}>
+        <div className={styles.dockSurface}>
           <PillTabs
             options={MODE_OPTIONS}
             value={mode}
             onChange={onModeChange}
             ariaLabel="连接方式"
+            className={styles.dockTabs}
           />
         </div>
         {notice && (
@@ -101,6 +113,15 @@ export function UnlockPage() {
             {notice}
           </p>
         )}
+      </div>
+
+      <div className={styles.card}>
+        <div className={styles.logo}>
+          <span className={styles.logoPill} ref={logoRef}>
+            <PillLogo size={72} />
+          </span>
+        </div>
+        <p className={styles.slogan}>好多任务，药丸啦</p>
 
         <form onSubmit={onSubmit} className={styles.form}>
           <label htmlFor="unlock-password" className="visually-hidden">

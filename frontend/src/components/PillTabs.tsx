@@ -15,12 +15,15 @@ export function PillTabs<T extends string>({
   onChange,
   block = false,
   ariaLabel,
+  className,
 }: {
   options: readonly PillOption<T>[];
   value: T;
   onChange: (next: T) => void;
   block?: boolean;
   ariaLabel?: string;
+  /** 追加到轨道上的类名,用于换底色/去掉内边距等局部调整。 */
+  className?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -50,7 +53,7 @@ export function PillTabs<T extends string>({
   return (
     <div
       ref={wrapRef}
-      className={`${styles.tabs} ${block ? styles.block : ''}`}
+      className={`${styles.tabs} ${block ? styles.block : ''} ${className ?? ''}`}
       role="tablist"
       aria-label={ariaLabel}
     >

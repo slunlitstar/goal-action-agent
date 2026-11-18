@@ -107,7 +107,8 @@ export class MockBackend implements Backend {
   }
 
   private async latency(): Promise<void> {
-    await new Promise((r) => setTimeout(r, 180 + Math.random() * 260));
+    // 保持异步手感，但不拖慢转场：解锁后立刻能看到药丸动画。
+    await new Promise((r) => setTimeout(r, 45 + Math.random() * 75));
   }
 
   private bump(): number {

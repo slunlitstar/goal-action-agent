@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Input } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { api, isApiError, MOCK_PASSWORD_HINT, USE_MOCK } from '../api';
 import { useApp } from '../store/AppContext';
 import { PillLogo } from '../components/Illustrations';
+import { playPillTransition } from '../lib/pillTransition';
 import styles from './UnlockPage.module.css';
 
 export function UnlockPage() {
@@ -13,6 +14,7 @@ export function UnlockPage() {
   const { message } = AntApp.useApp();
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const logoRef = useRef<HTMLDivElement>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -21,15 +23,19 @@ export function UnlockPage() {
     try {
       await run(api.createSession(password));
       await refreshSession();
-      message.success('已解锁');
-      navigate('/', { replace: true, viewTransition: true });
+      const logo = logoRef.current;
+      if (logo) {
+        // 药丸放大旋转铺满屏幕，再从中间打开露出首页。
+        playPillTransition(logo, () => navigate('/', { replace: true }));
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
       if (isApiError(err)) {
         message.error(err.message);
       } else {
         message.error('解锁失败,请重试。');
       }
-    } finally {
       setSubmitting(false);
     }
   }
@@ -41,7 +47,9 @@ export function UnlockPage() {
 
       <div className={styles.card}>
         <div className={styles.logo}>
-          <PillLogo size={72} />
+          <span className={styles.logoPill} ref={logoRef}>
+            <PillLogo size={72} />
+          </span>
         </div>
         <p className={styles.slogan}>好多任务，药丸啦</p>
 

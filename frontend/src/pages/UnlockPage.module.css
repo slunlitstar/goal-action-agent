@@ -48,6 +48,11 @@
   margin-bottom: 10px;
 }
 
+.logoPill {
+  display: inline-block;
+  line-height: 0;
+}
+
 .slogan {
   margin: 10px 0 22px;
   font-family: var(--font-display);

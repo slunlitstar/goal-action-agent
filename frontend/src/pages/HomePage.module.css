@@ -4,7 +4,14 @@
   gap: 16px;
   padding: 18px;
   overflow: hidden;
-  background: linear-gradient(140deg, #efe9dc 0%, #ffffff 70%);
+  /* 黄油色:首页最显眼的一块,用来强调「当前目标」 */
+  background: var(--butter);
+  box-shadow: 0 14px 30px rgba(178, 132, 45, 0.18);
+}
+
+.hero .heroKicker,
+.hero .heroMeta {
+  color: #5b4a26;
 }
 
 .heroIll {

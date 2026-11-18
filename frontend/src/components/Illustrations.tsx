@@ -1,5 +1,9 @@
 // 莫兰迪扁平药丸插画:低饱和实色块、圆润轮廓、点点角色,不用高饱和糖果色。
 
+import type { CSSProperties } from 'react';
+
+import styles from './Illustrations.module.css';
+
 type EmptyKind = 'goal' | 'chat' | 'task' | 'calendar';
 
 /** 品牌药丸 logo:左半雾青、右半奶油,像一颗胶囊。 */
@@ -24,16 +28,47 @@ export function PillLogo({ size = 44 }: { size?: number }) {
   );
 }
 
-/** 首页主视觉:一颗带表情的胶囊药丸 + 低饱和点点。 */
+/** 抖出来的小圆点:起始位置在胶囊中心,靠 --dx/--dy 反向推回、形成「抖出来」的爆发。 */
+const HERO_PARTICLES = [
+  { cx: 152, cy: 16, r: 6.5, fill: '#c9a26e', delay: 0.26 },
+  { cx: 202, cy: 74, r: 6, fill: '#8fa9bf', delay: 0.34 },
+  { cx: 174, cy: 132, r: 6, fill: '#8fae8e', delay: 0.3 },
+  { cx: 42, cy: 30, r: 6, fill: '#a99bc0', delay: 0.24 },
+  { cx: 20, cy: 108, r: 7, fill: '#d9ab63', delay: 0.38 },
+  { cx: 106, cy: 8, r: 5, fill: '#b9cbd6', delay: 0.4 },
+] as const;
+
+const PILL_CENTER = { x: 110, y: 84 };
+
+/** 首页主视觉:一颗带表情的胶囊,进首页时自己来回晃两下,把周围的小圆点抖出来。 */
 export function HeroIllustration() {
   return (
-    <svg viewBox="0 0 220 160" role="img" aria-hidden="true" style={{ width: '100%', height: 'auto' }}>
-      {/* 背景圆斑 */}
-      <circle cx="34" cy="124" r="40" fill="#e1e9de" />
-      <circle cx="192" cy="34" r="24" fill="#e3eaf1" />
+    <svg viewBox="0 0 220 160" role="img" aria-hidden="true" className={styles.heroSvg}>
+      {/* 底盘:圆斑全部收在画布内,不留被裁切的直边 */}
+      <circle cx="104" cy="90" r="52" fill="#f2e2bd" />
+      <circle cx="178" cy="42" r="19" fill="#e7ecdf" />
 
-      {/* 胶囊药丸角色 */}
-      <g transform="rotate(-10 110 82)">
+      {/* 小圆点先画,才会从胶囊后面钻出来 */}
+      {HERO_PARTICLES.map((p) => (
+        <circle
+          key={`${p.cx}-${p.cy}`}
+          className={styles.particle}
+          cx={p.cx}
+          cy={p.cy}
+          r={p.r}
+          fill={p.fill}
+          style={
+            {
+              '--dx': `${PILL_CENTER.x - p.cx}px`,
+              '--dy': `${PILL_CENTER.y - p.cy}px`,
+              animationDelay: `${p.delay}s`,
+            } as CSSProperties
+          }
+        />
+      ))}
+
+      {/* 胶囊角色:只原地晃动,不位移 */}
+      <g className={styles.capsule}>
         <rect x="52" y="62" width="116" height="44" rx="22" fill="#6e8b84" />
         <path d="M110 62 h36 a22 22 0 0 1 0 44 h-36 Z" fill="#f3f0e7" />
         <rect
@@ -57,18 +92,6 @@ export function HeroIllustration() {
           strokeLinecap="round"
         />
       </g>
-
-      {/* 点点与星光 */}
-      <circle cx="62" cy="36" r="5" fill="#c9a26e" />
-      <circle cx="158" cy="132" r="4.5" fill="#8fa9bf" />
-      <path
-        d="M182 96 l2.4 5 5.4 0.8 -3.9 3.8 0.9 5.4 -4.8 -2.5 -4.8 2.5 0.9 -5.4 -3.9 -3.8 5.4 -0.8Z"
-        fill="#8fae8e"
-      />
-      <path
-        d="M48 22 l1.8 3.6 4 0.6 -2.9 2.8 0.7 4 -3.6 -1.9 -3.6 1.9 0.7 -4 -2.9 -2.8 4 -0.6Z"
-        fill="#a99bc0"
-      />
     </svg>
   );
 }

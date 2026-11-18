@@ -4,14 +4,13 @@
   gap: 16px;
   padding: 18px;
   overflow: hidden;
-  /* 黄油色:首页最显眼的一块,用来强调「当前目标」 */
-  background: var(--butter);
-  box-shadow: 0 14px 30px rgba(178, 132, 45, 0.18);
+  /* 浅黄油渐变:比纯黄油柔和,但仍是首页最暖、最抓眼的一块 */
+  background: linear-gradient(135deg, #fdf8ea 0%, #f8ebcd 52%, #f2dfb4 100%);
+  box-shadow: 0 12px 26px rgba(178, 132, 45, 0.14);
 }
 
-.hero .heroKicker,
 .hero .heroMeta {
-  color: #5b4a26;
+  color: #6b5a37;
 }
 
 .heroIll {

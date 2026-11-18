@@ -4,7 +4,13 @@
   gap: 16px;
   padding: 18px;
   overflow: hidden;
-  background: linear-gradient(140deg, #efe9dc 0%, #ffffff 70%);
+  /* 浅黄油渐变:比纯黄油柔和,但仍是首页最暖、最抓眼的一块 */
+  background: linear-gradient(135deg, #fdf8ea 0%, #f8ebcd 52%, #f2dfb4 100%);
+  box-shadow: 0 12px 26px rgba(178, 132, 45, 0.14);
+}
+
+.hero .heroMeta {
+  color: #6b5a37;
 }
 
 .heroIll {

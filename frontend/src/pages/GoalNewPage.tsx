@@ -87,7 +87,7 @@ export function GoalNewPage() {
     try {
       await run(api.acceptProposal(proposal.id, { base_revision: proposalRevision }));
       message.success('计划已保存,开始行动吧');
-      navigate(`/goals/${goalId}`, { replace: true });
+      navigate(`/goals/${goalId}`, { replace: true, viewTransition: true });
     } catch (e) {
       message.error(isApiError(e) ? e.message : '确认失败,请重试。');
       setBusy(false);
@@ -99,7 +99,7 @@ export function GoalNewPage() {
     setBusy(true);
     try {
       await run(api.rejectProposal(proposal.id, { reason: '用户放弃该草案' }));
-      navigate('/goals', { replace: true });
+      navigate('/goals', { replace: true, viewTransition: true });
     } catch (e) {
       message.error(isApiError(e) ? e.message : '操作失败。');
       setBusy(false);

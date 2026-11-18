@@ -48,12 +48,13 @@
   margin-bottom: 10px;
 }
 
-.brand {
-  font-size: 27px;
+.logoPill {
+  display: inline-block;
+  line-height: 0;
 }
 
 .slogan {
-  margin: 8px 0 0;
+  margin: 10px 0 22px;
   font-family: var(--font-display);
   font-size: 19px;
   font-weight: 700;
@@ -61,11 +62,44 @@
   letter-spacing: 0.02em;
 }
 
-.tagline {
-  margin: 6px 0 22px;
-  color: var(--ink-soft);
-  font-size: 14px;
+.modeDock {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
+
+/* 给 PillTabs 的轨道铺一层白底,在渐变背景上也能看清边界 */
+.dockSurface {
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* 白底已经由外层提供,轨道自身去掉底色和内边距 */
+.dockTabs {
+  background: transparent;
+  padding: 0;
+}
+
+.notice {
+  max-width: 220px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-soft);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  color: #a8635e;
+}
+
 
 .form {
   display: flex;

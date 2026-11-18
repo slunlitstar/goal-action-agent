@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Segmented, Spin } from 'antd';
+import { Spin } from 'antd';
 import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { api, monthDay, type Goal } from '../api';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
+import { PillTabs } from '../components/PillTabs';
 import { EmptyIllustration } from '../components/Illustrations';
 import { WeekCalendar } from '../components/WeekCalendar';
 import styles from './GoalsPage.module.css';
 
 function GoalCard({ goal }: { goal: Goal }) {
   return (
-    <Link to={`/goals/${goal.id}`} className={`${styles.goalCard} card pressable`}>
+    <Link viewTransition to={`/goals/${goal.id}`} className={`${styles.goalCard} card pressable`}>
       <div className={styles.goalHead}>
         <span className={`chip ${goal.status === 'active' ? styles.activeChip : styles.draftChip}`}>
           {goal.status === 'active' ? '进行中' : '草稿'}
@@ -41,16 +42,17 @@ export function GoalsPage() {
       />
 
       <div className={styles.toolbar}>
-        <Segmented
+        <PillTabs
           block
+          ariaLabel="视图切换"
           options={[
             { label: '列表', value: 'list' },
             { label: '日历', value: 'calendar' },
           ]}
           value={view}
-          onChange={(v) => setView(v as 'list' | 'calendar')}
+          onChange={(v) => setView(v)}
         />
-        <Link to="/goals/new" className={`btn btn-primary ${styles.newBtn}`}>
+        <Link viewTransition to="/goals/new" className={`btn btn-primary ${styles.newBtn}`}>
           <PlusOutlined /> 新建
         </Link>
       </div>
@@ -78,7 +80,7 @@ export function GoalsPage() {
                 <EmptyIllustration kind="goal" />
               </div>
               <p>还没有目标,从一个小目标开始吧。</p>
-              <Link to="/goals/new" className="btn btn-primary" style={{ marginTop: 12 }}>
+              <Link viewTransition to="/goals/new" className="btn btn-primary" style={{ marginTop: 12 }}>
                 <PlusOutlined /> 创建目标
               </Link>
             </div>

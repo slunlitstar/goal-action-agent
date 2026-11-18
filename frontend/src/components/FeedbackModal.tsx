@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { App as AntApp, Modal, Segmented } from 'antd';
+import { App as AntApp, Modal } from 'antd';
 import { api, isApiError, type ExecutionStatus, type Task } from '../api';
 import { useApp } from '../store/AppContext';
+import { PillTabs } from './PillTabs';
 import styles from './FeedbackModal.module.css';
 
 const STATUS_OPTIONS: { label: string; value: ExecutionStatus }[] = [
@@ -73,11 +74,12 @@ export function FeedbackModal({
       <div className={styles.body}>
         <div className="field">
           <span className="label">现在的状态</span>
-          <Segmented
+          <PillTabs
             block
+            ariaLabel="执行状态"
             options={STATUS_OPTIONS}
             value={status}
-            onChange={(v) => setStatus(v as ExecutionStatus)}
+            onChange={(v) => setStatus(v)}
           />
         </div>
 

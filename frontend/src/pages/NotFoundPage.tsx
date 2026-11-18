@@ -11,7 +11,7 @@ export function NotFoundPage() {
         </div>
         <h1 className={styles.title}>走丢了</h1>
         <p className={styles.hint}>这个页面不存在,回到首页继续吧。</p>
-        <Link to="/" className="btn btn-primary">
+        <Link viewTransition to="/" className="btn btn-primary">
           回首页
         </Link>
       </div>

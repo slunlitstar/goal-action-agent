@@ -146,7 +146,7 @@ export function ChatPage() {
             {lastTurn?.proposal_id && !lastTurn.feedback_suggestion && (
               <div className={styles.actionCard}>
                 <p className={styles.actionText}>{lastTurn.clarification ?? '调整方案已生成。'}</p>
-                <Link to={`/goals/${contextGoal?.id ?? ''}`} className="btn btn-primary">
+                <Link viewTransition to={`/goals/${contextGoal?.id ?? ''}`} className="btn btn-primary">
                   去预览方案
                 </Link>
               </div>

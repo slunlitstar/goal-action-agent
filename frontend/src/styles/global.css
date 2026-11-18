@@ -300,3 +300,50 @@ select {
   max-width: 160px;
   margin: 0 auto 12px;
 }
+
+/* ============ 动效:路由转场 + 微交互 ============ */
+
+/* 路由 View Transition:页面内容轻微上浮淡入,底部导航不参与动画。
+   注意:底栏页签切换本身不触发转场(见 BottomNav),否则导航会被拍成快照、
+   滑块药丸就只能"闪一下"而不是真的滑过去 */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(page) {
+    animation: vt-page-out 160ms ease both;
+  }
+  ::view-transition-new(page) {
+    animation: vt-page-in 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+  ::view-transition-old(bottom-nav),
+  ::view-transition-new(bottom-nav) {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 220ms;
+  }
+}
+
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.996);
+  }
+}
+
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.996);
+  }
+}
+
+/* 指针设备上的悬停微抬起;按压态仍然优先 */
+@media (hover: hover) {
+  .btn:hover:not(:active) {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-pop);
+  }
+  .pressable:hover:not(:active) {
+    transform: translateY(-2px);
+  }
+}

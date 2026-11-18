@@ -1,0 +1,74 @@
+/* 药丸分段选择器:滑动实心药丸 + 圆角永远一致的轨道 */
+
+.tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #ece6d6;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+.slider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--pink);
+  box-shadow: 0 3px 8px rgba(46, 54, 52, 0.16);
+  pointer-events: none;
+  transition:
+    transform 420ms cubic-bezier(0.32, 1.08, 0.36, 1),
+    width 420ms cubic-bezier(0.32, 1.08, 0.36, 1),
+    height 420ms cubic-bezier(0.32, 1.08, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.item {
+  position: relative;
+  z-index: 1;
+  min-height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.block .item {
+  flex: 1 1 0;
+}
+
+.item.active {
+  color: #f7f4ec;
+  font-weight: 600;
+  /* 等药丸快滑到位再转色,和底栏一致 */
+  transition-delay: 110ms;
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slider,
+  .item,
+  .item.active {
+    transition: none;
+  }
+}

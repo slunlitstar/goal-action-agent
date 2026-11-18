@@ -44,11 +44,19 @@ export class HttpBackend implements Backend {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (idempotent) headers['Idempotency-Key'] = newId();
 
-    const res = await fetch(`${BASE}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError(0, {
+        code: 'NETWORK_ERROR',
+        message: '连不上后端服务，请确认 8000 端口已经启动。',
+      });
+    }
 
     let payload: unknown;
     try {
@@ -115,7 +123,10 @@ export class HttpBackend implements Backend {
 
   // chat
   listMessages(goalId: string) { return this.get<Message[]>(`/goals/${goalId}/messages`); }
-  sendMessage(input: ChatInput) { return this.post<ChatTurn>('/goals/messages', input); }
+  sendMessage(input: ChatInput) {
+    const path = input.goal_id ? `/goals/${input.goal_id}/messages` : '/goals/messages';
+    return this.post<ChatTurn>(path, input);
+  }
 
   // calendar & changes
   getCalendar(goalId: string, from: string, to: string) {

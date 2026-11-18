@@ -52,7 +52,7 @@ export function HomePage() {
                   截止 {monthDay(activeGoal.deadline)} ·{' '}
                   {activeGoal.status === 'draft' ? '草稿,待生成计划' : '进行中'}
                 </p>
-                <Link to={`/goals/${activeGoal.id}`} className={styles.heroLink}>
+                <Link viewTransition to={`/goals/${activeGoal.id}`} className={styles.heroLink}>
                   查看详情 <RightOutlined />
                 </Link>
               </div>
@@ -61,7 +61,7 @@ export function HomePage() {
                 <span className={styles.heroKicker}>还没有目标</span>
                 <h2 className={styles.heroTitle}>定一个小目标</h2>
                 <p className={styles.heroMeta}>告诉我你想完成什么,我帮你拆成每天一颗小糖果。</p>
-                <Link to="/goals/new" className={`btn btn-primary ${styles.heroBtn}`}>
+                <Link viewTransition to="/goals/new" className={`btn btn-primary ${styles.heroBtn}`}>
                   <PlusOutlined /> 创建目标
                 </Link>
               </div>
@@ -109,7 +109,7 @@ export function HomePage() {
               <h2 className="section-title">待确认</h2>
               <div className="list-gap">
                 {dash.pending_proposals.map((p) => (
-                  <Link key={p.id} to={`/goals/${p.goal_id}`} className={`${styles.proposal} card pressable`}>
+                  <Link viewTransition key={p.id} to={`/goals/${p.goal_id}`} className={`${styles.proposal} card pressable`}>
                     <span className={`chip ${p.can_accept ? styles.okChip : styles.badChip}`}>
                       {p.kind === 'initial' ? '初始计划' : '调整方案'}
                     </span>

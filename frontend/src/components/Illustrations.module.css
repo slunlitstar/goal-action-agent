@@ -1,0 +1,67 @@
+/* 首页主视觉:胶囊轻晃 + 把周围的小圆点「抖」出来 */
+
+.heroSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.capsule {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: capsuleShake 880ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 140ms both;
+}
+
+@keyframes capsuleShake {
+  0% {
+    transform: rotate(-10deg);
+  }
+  14% {
+    transform: rotate(-17deg);
+  }
+  32% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(-15deg);
+  }
+  68% {
+    transform: rotate(-6deg);
+  }
+  86% {
+    transform: rotate(-12deg);
+  }
+  100% {
+    transform: rotate(-10deg);
+  }
+}
+
+.particle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: particlePop 560ms cubic-bezier(0.22, 1.4, 0.5, 1) both;
+}
+
+@keyframes particlePop {
+  from {
+    transform: translate(var(--dx), var(--dy)) scale(0.15);
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+  78% {
+    transform: translate(calc(var(--dx) * -0.08), calc(var(--dy) * -0.08)) scale(1.12);
+  }
+  to {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .particle {
+    animation: none;
+  }
+}

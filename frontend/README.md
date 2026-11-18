@@ -20,9 +20,22 @@ npm run dev        # 启动开发服务器，浏览器打开 http://localhost:51
 
 默认走内置 Mock 后端（`VITE_USE_MOCK` 未设置即为 true），首次进入 `/unlock` 输口令 `demo123`。此时数据只存在内存里，刷新即恢复，界面会标「模拟模式」。
 
-接真实后端时：把 `.env` 里的 `VITE_USE_MOCK` 设为 `false`（可从 `.env.example` 复制），并让后端跑在 `localhost:8000`，开发服务器会把 `/api/v1` 代理过去。
+接真实后端时：把 `.env.example` 复制成 `.env.local`，把 `VITE_USE_MOCK` 设为 `false`，并让后端跑在 `localhost:8000`，开发服务器会把 `/api/v1` 代理过去。**改完 env 必须重启 `npm run dev`**，Vite 只在启动时读环境变量。
 
 其他命令：`npm run typecheck` 类型检查，`npm run build` 生产构建，`npm run preview` 预览构建产物。
+
+## 接后端联调要注意的几点
+
+前端只按契约发请求，下面几条不对就会跑不通：
+
+1. **接口前缀**：所有请求都是 `/api/v1/...`，前端不写 host，靠 dev server 代理到 `localhost:8000`。
+2. **信封格式**：成功 `{ "data": ..., "meta": {...} }`；失败 `{ "error": { "code": "...", "message": "..." }, "meta": {...} }`，用非 2xx 状态码。
+3. **`meta.revision`**：每个响应都要带当前 revision；前端用最近一次拿到的值作为写请求的 `base_revision`，对不上时后端返回 `409`，前端会提示「期间有新进度」并刷新。
+4. **登录态**：未解锁时 `GET /session` 返回 `{ authenticated: false }`，其余接口返回 `401`；前端见到 `401` 会跳回 `/unlock`，解锁走 `POST /session`。
+5. **幂等**：`POST` / `PATCH` 会带 `Idempotency-Key` 头，后端做去重即可，不做也能跑。
+6. **CORS 不用管**：联调用 Vite 代理，同源；真正部署时由 Nginx 之类做同样的反向代理。
+
+改字段名之前先和前端、队长同步——类型是照着 `contracts/openapi.json` 写的。
 
 ## 技术栈（已由三人约定，不要自行更换）
 
@@ -46,7 +59,7 @@ npm run dev        # 启动开发服务器，浏览器打开 http://localhost:51
 
 ## 接口契约
 
-字段唯一来源是 `contracts/openapi.json` 与 `contracts/examples.json`，目前还在根目录的 `contracts.zip` 里，动手前先解压到根目录 `contracts/`。前端在这里只读契约、生成类型，不自行改字段名和 API 名称；要改先和队长、后端成员 B 同步。
+字段唯一来源是 `contracts/openapi.json` 与 `contracts/examples.json`（已在仓库根目录的 `contracts/` 下），前端在这里只读契约、生成类型，不自行改字段名和 API 名称；要改先和队长、后端成员 B 同步。
 
 后端未就绪时，用同协议的 mock 层（照着 examples.json 造数据），界面明确标「模拟模式」，不要写成真实后端已接通。
 

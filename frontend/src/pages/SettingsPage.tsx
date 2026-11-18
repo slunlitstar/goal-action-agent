@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { App as AntApp, Modal, Segmented, Spin, Switch } from 'antd';
+import { App as AntApp, Modal, Spin, Switch } from 'antd';
 import { PlusOutlined, DownloadOutlined, DeleteOutlined, LogoutOutlined } from '@ant-design/icons';
 import { api, isApiError, type ModelConfig, type ModelTestStatus } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
+import { PillTabs } from '../components/PillTabs';
 import styles from './SettingsPage.module.css';
 
 const TEST_LABEL: Record<ModelTestStatus, string> = { never: '未测试', passed: '通过', failed: '失败' };
@@ -178,7 +179,8 @@ export function SettingsPage() {
                   {s.default_provider_ready ? '默认服务已就绪' : '默认服务未就绪,当前为模拟模式'}
                 </span>
               </div>
-              <Segmented
+              <PillTabs
+                ariaLabel="模型服务来源"
                 options={[
                   { label: 'AgentArts', value: 'agentarts' },
                   { label: '自定义', value: 'custom' },

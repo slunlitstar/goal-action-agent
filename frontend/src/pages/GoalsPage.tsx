@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Segmented, Spin } from 'antd';
+import { Spin } from 'antd';
 import { PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { api, monthDay, type Goal } from '../api';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
+import { PillTabs } from '../components/PillTabs';
 import { EmptyIllustration } from '../components/Illustrations';
 import { WeekCalendar } from '../components/WeekCalendar';
 import styles from './GoalsPage.module.css';
@@ -41,14 +42,15 @@ export function GoalsPage() {
       />
 
       <div className={styles.toolbar}>
-        <Segmented
+        <PillTabs
           block
+          ariaLabel="视图切换"
           options={[
             { label: '列表', value: 'list' },
             { label: '日历', value: 'calendar' },
           ]}
           value={view}
-          onChange={(v) => setView(v as 'list' | 'calendar')}
+          onChange={(v) => setView(v)}
         />
         <Link viewTransition to="/goals/new" className={`btn btn-primary ${styles.newBtn}`}>
           <PlusOutlined /> 新建

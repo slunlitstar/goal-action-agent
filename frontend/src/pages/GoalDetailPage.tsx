@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { App as AntApp, Modal, Segmented, Spin } from 'antd';
+import { App as AntApp, Modal, Spin } from 'antd';
 import { ArrowLeftOutlined, CalendarOutlined, EditOutlined, RetweetOutlined } from '@ant-design/icons';
 import {
   api,
@@ -16,6 +16,7 @@ import {
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge, StatusChip } from '../components/widgets';
+import { PillTabs } from '../components/PillTabs';
 import { EmptyIllustration } from '../components/Illustrations';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { AvailabilityEditor } from '../components/AvailabilityEditor';
@@ -211,15 +212,16 @@ export function GoalDetailPage() {
       )}
 
       <div className={styles.tabs}>
-        <Segmented
+        <PillTabs
           block
+          ariaLabel="详情视图"
           options={[
             { label: '任务', value: 'tasks' },
             { label: '日历', value: 'calendar' },
             { label: '记录', value: 'changes' },
           ]}
           value={tab}
-          onChange={(v) => setTab(v as typeof tab)}
+          onChange={(v) => setTab(v)}
         />
       </div>
 

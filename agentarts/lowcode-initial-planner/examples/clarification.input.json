@@ -1,0 +1,24 @@
+{
+  "context": {
+    "timezone": "Asia/Shanghai",
+    "current_date": "2026-11-17",
+    "workspace_revision": 0,
+    "goal": {
+      "title": "课程复习",
+      "description": "完成课程复习，尚未说明要复习的范围、进度和工作量。",
+      "deadline": "2026-11-18"
+    },
+    "availability": [
+      {
+        "date": "2026-11-17",
+        "available_minutes": 60,
+        "existing_occupancy_minutes": 30
+      },
+      {
+        "date": "2026-11-18",
+        "available_minutes": 90,
+        "existing_occupancy_minutes": 30
+      }
+    ]
+  }
+}

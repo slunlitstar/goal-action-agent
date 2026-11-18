@@ -35,7 +35,7 @@ export function HeroIllustration() {
       {/* 胶囊药丸角色 */}
       <g transform="rotate(-10 110 82)">
         <rect x="52" y="62" width="116" height="44" rx="22" fill="#6e8b84" />
-        <path d="M110 62 h36 a22 22 0 0 1 0 44 h-36 Z" fill="#e3c98e" />
+        <path d="M110 62 h36 a22 22 0 0 1 0 44 h-36 Z" fill="#f3f0e7" />
         <rect
           x="52"
           y="62"

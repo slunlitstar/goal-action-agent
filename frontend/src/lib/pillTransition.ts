@@ -9,7 +9,7 @@
  */
 
 const TEAL = '#6e8b84';
-const BUTTER = '#e3c98e';
+const WHITE = '#ffffff';
 
 const GROW_MS = 600;
 const SPLIT_MS = 480;
@@ -59,7 +59,7 @@ export function playPillTransition(from: Element, onCovered: () => void): void {
     `position:absolute;left:0;top:0;width:50%;height:100%;background:${TEAL};will-change:transform;`;
   const bottomHalf = document.createElement('div');
   bottomHalf.style.cssText =
-    `position:absolute;left:50%;top:0;width:50%;height:100%;background:${BUTTER};will-change:transform;`;
+    `position:absolute;left:50%;top:0;width:50%;height:100%;background:${WHITE};will-change:transform;`;
 
   pill.append(topHalf, bottomHalf);
   cover.append(pill);

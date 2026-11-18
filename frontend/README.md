@@ -20,7 +20,10 @@ npm run dev        # 启动开发服务器，浏览器打开 http://localhost:51
 
 默认走内置 Mock 后端（`VITE_USE_MOCK` 未设置即为 true），首次进入 `/unlock` 输口令 `demo123`。此时数据只存在内存里，刷新即恢复，界面会标「模拟模式」。
 
-接真实后端时：把 `.env.example` 复制成 `.env.local`，把 `VITE_USE_MOCK` 设为 `false`，并让后端跑在 `localhost:8000`，开发服务器会把 `/api/v1` 代理过去。**改完 env 必须重启 `npm run dev`**，Vite 只在启动时读环境变量。
+接真实后端有两种方式，任选一种：
+
+- **不改配置，直接在界面上切**：解锁页口号下面有「模拟模式 / 真实连接」两个药丸按钮，点「真实连接」就立刻改用真实后端，不用重启。选择会记在浏览器里，下次打开沿用；后端没起时会提示「连不上后端」。
+- **改环境变量**：把 `.env.example` 复制成 `.env.local`，把 `VITE_USE_MOCK` 设为 `false`，并让后端跑在 `localhost:8000`，开发服务器会把 `/api/v1` 代理过去。**改完 env 必须重启 `npm run dev`**，Vite 只在启动时读环境变量。
 
 其他命令：`npm run typecheck` 类型检查，`npm run build` 生产构建，`npm run preview` 预览构建产物。
 

@@ -62,7 +62,7 @@ npm run dev        # 启动开发服务器，浏览器打开 http://localhost:51
 
 ## 接口契约
 
-字段唯一来源是 `contracts/openapi.json` 与 `contracts/examples.json`（已在仓库根目录的 `contracts/` 下），前端在这里只读契约、生成类型，不自行改字段名和 API 名称；要改先和队长、后端成员 B 同步。
+字段唯一来源是 `docs/handoff/contracts/openapi.json` 与 `docs/handoff/contracts/examples.json`（原交接包现已原样纳入仓库），前端在这里只读契约、生成类型，不自行改字段名和 API 名称；新增经验契约先由 B 提案并与队长、C确认。第二轮任务和分支规则见 `docs/handoff-round2/`。
 
 后端未就绪时，用同协议的 mock 层（照着 examples.json 造数据），界面明确标「模拟模式」，不要写成真实后端已接通。
 

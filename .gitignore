@@ -1,7 +1,11 @@
-# 当前跟踪前端、Agent配置与根说明；其他调研资料、素材、压缩包不纳入版本管理
+# 跟踪应用、Agent配置和指定交接文档；其他调研资料、素材不纳入版本管理
 /*
 !/frontend/
 !/agentarts/
 !/backend/
 !/README.md
 !/.gitignore
+!/docs/
+/docs/*
+!/docs/handoff/
+!/docs/handoff-round2/

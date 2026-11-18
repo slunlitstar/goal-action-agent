@@ -1,0 +1,64 @@
+"""应用配置：全部来自环境变量，默认值面向本地开发。
+
+约定（见 docs/handoff/01 共同开发约定）：
+- 第一版单演示工作区，时区固定 Asia/Shanghai；
+- SQLite 使用持久文件，不使用内存库或临时文件；
+- 真实密钥只通过环境变量或 .env 注入，绝不写入仓库。
+"""
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# backend/ 目录（本文件位于 app/core/config.py，向上两级）
+BASE_DIR = Path(__file__).resolve().parents[2]
+# 数据文件目录（SQLite 等），不提交 Git
+DATA_DIR = BASE_DIR / "data"
+
+# 在读取配置前加载本地 .env（若存在）
+load_dotenv(BASE_DIR / ".env")
+
+
+class Settings:
+    """运行期配置快照。"""
+
+    def __init__(self) -> None:
+        self.app_env: str = os.getenv("APP_ENV", "development").strip().lower()
+        self.timezone: str = "Asia/Shanghai"
+
+        # 数据库：默认持久化 SQLite 文件
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        default_db = f"sqlite:///{(DATA_DIR / 'app.db').as_posix()}"
+        self.database_url: str = os.getenv("DATABASE_URL", default_db)
+
+        # 模型适配器选择：mock | agentarts
+        # 平台入站密钥未交接前默认 mock，不能伪称已接通真实平台
+        self.planner_provider: str = os.getenv("PLANNER_PROVIDER", "mock").strip().lower()
+
+        # AgentArts 平台配置（来源：agentarts/initial-planner/B后端交接.md）
+        self.agentarts_endpoint: str = os.getenv("AGENTARTS_ENDPOINT", "").strip()
+        self.agentarts_api_key: str = os.getenv("AGENTARTS_API_KEY", "").strip()
+        self.agentarts_agent_name: str = os.getenv("AGENTARTS_AGENT_NAME", "initial-planner-v1").strip()
+        # 外部调用“总超时”预算（秒），不是每次读超时，避免心跳无限延长
+        self.agentarts_timeout_seconds: int = int(os.getenv("AGENTARTS_TIMEOUT_SECONDS", "60"))
+
+        # 访问门禁与加密密钥（后续会话/设置阶段启用，骨架先读取）
+        self.access_password: str = os.getenv("APP_ACCESS_PASSWORD", "")
+        self.encryption_key: str = os.getenv("APP_ENCRYPTION_KEY", "")
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def is_mock(self) -> bool:
+        return self.planner_provider == "mock"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """单例配置，避免重复解析环境变量。"""
+    return Settings()

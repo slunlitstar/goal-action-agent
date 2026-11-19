@@ -30,6 +30,18 @@ export interface ApiEnvelope<T> {
   meta: Meta;
 }
 
+/** 确认类响应：DELETE /session、DELETE /workspace/data 等操作的成功回执。 */
+export interface Ack {
+  ok: boolean;
+  message: string;
+}
+
+/** 清空工作区数据的请求体：必须带当前修订号与用户输入的确认文字。 */
+export interface ClearInput {
+  base_revision: number;
+  confirm_text: string;
+}
+
 export interface ErrorBody {
   code: string;
   message: string;
@@ -300,6 +312,8 @@ export interface SettingsPatch {
   model_source?: ModelSource;
   custom_config_id?: string | null;
   store_conversation_history?: boolean;
+  /** 切换到自定义服务时确认数据会被外部处理。 */
+  confirm_external_processing?: boolean;
 }
 
 export interface ModelConfigCreate {
@@ -317,6 +331,9 @@ export interface ModelConfigPatch {
 }
 
 export interface ModelTestResult {
-  ok: boolean;
+  config_id: string;
+  status: 'passed' | 'failed';
   message: string;
+  latency_ms: number;
+  tested_at: string;
 }

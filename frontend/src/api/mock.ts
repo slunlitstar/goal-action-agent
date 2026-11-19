@@ -1,5 +1,6 @@
 import type {
   AcceptInput,
+  Ack,
   ApiEnvelope,
   AvailabilityPatch,
   CalendarData,
@@ -8,6 +9,7 @@ import type {
   ChangeRecord,
   ChatInput,
   ChatTurn,
+  ClearInput,
   Dashboard,
   DayBudget,
   FeedbackInput,
@@ -275,10 +277,10 @@ export class MockBackend implements Backend {
     return this.wrap({ authenticated: true, authentication_required: true });
   }
 
-  async deleteSession(): Promise<ApiEnvelope<SessionState>> {
+  async deleteSession(): Promise<ApiEnvelope<Ack>> {
     await this.latency();
     this.authenticated = false;
-    return this.wrap({ authenticated: false, authentication_required: true });
+    return this.wrap({ ok: true, message: '已退出解锁。' });
   }
 
   async getHealth(): Promise<ApiEnvelope<Health>> {
@@ -361,7 +363,7 @@ export class MockBackend implements Backend {
     return this.wrap(data);
   }
 
-  async patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<Goal>> {
+  async patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<GoalDetail>> {
     await this.latency();
     this.requireAuth();
     this.checkRevision(input.base_revision);
@@ -373,7 +375,12 @@ export class MockBackend implements Backend {
     goal.updated_at = nowIso();
     this.changes.unshift(this.nowChange(goalId, 'goal_edited', '目标信息已更新。', this.revision + 1));
     this.bump();
-    return this.wrap(goal);
+    return this.wrap({
+      goal,
+      tasks: this.tasks.filter((t) => t.goal_id === goalId),
+      availability: this.availability.map((d) => ({ ...d })),
+      pending_proposals: this.pendingProposals(goalId),
+    });
   }
 
   async patchAvailability(input: AvailabilityPatch): Promise<ApiEnvelope<DayBudget[]>> {
@@ -689,10 +696,13 @@ export class MockBackend implements Backend {
 
   // ---- chat ----
 
-  async listMessages(goalId: string): Promise<ApiEnvelope<Message[]>> {
+  async listMessages(goalId: string): Promise<ApiEnvelope<Message[]> & { store_conversation_history: boolean }> {
     await this.latency();
     this.requireAuth();
-    return this.wrap(this.messages.filter((m) => m.goal_id === goalId));
+    return {
+      ...this.wrap(this.messages.filter((m) => m.goal_id === goalId)),
+      store_conversation_history: this.settings.store_conversation_history,
+    };
   }
 
   async sendMessage(input: ChatInput): Promise<ApiEnvelope<ChatTurn>> {
@@ -869,12 +879,12 @@ export class MockBackend implements Backend {
     return this.wrap({ ...cfg });
   }
 
-  async deleteModelConfig(configId: string): Promise<ApiEnvelope<null>> {
+  async deleteModelConfig(configId: string): Promise<ApiEnvelope<WorkspaceSettings>> {
     await this.latency();
     this.requireAuth();
     this.modelConfigs = this.modelConfigs.filter((c) => c.id !== configId);
     if (this.settings.custom_config_id === configId) this.settings.custom_config_id = null;
-    return this.wrap(null);
+    return this.wrap(this.settings);
   }
 
   async testModelConfig(configId: string): Promise<ApiEnvelope<ModelTestResult>> {
@@ -887,32 +897,42 @@ export class MockBackend implements Backend {
     cfg.last_tested_at = nowIso();
     cfg.last_test_error = ok ? null : 'base_url 不是合法的 http(s) 地址。';
     return this.wrap({
-      ok,
+      config_id: cfg.id,
+      status: ok ? 'passed' : 'failed',
       message: ok ? '连接成功,模型可用。' : '连接失败:请检查 base_url 与 model。',
+      latency_ms: 120,
+      tested_at: cfg.last_tested_at,
     });
   }
 
   // ---- workspace ----
 
-  async exportWorkspace(): Promise<ApiEnvelope<Record<string, unknown>>> {
+  /** 与真实后端一致:导出结果没有 { data, meta } 信封。 */
+  async exportWorkspace(): Promise<Record<string, unknown>> {
     await this.latency();
     this.requireAuth();
-    return this.wrap({
+    return {
+      schema_version: '1.0.0',
+      exported_at: nowIso(),
+      timezone: 'Asia/Shanghai',
       goals: this.goals,
       tasks: this.tasks,
       availability: this.availability,
+      feedback: this.feedbacks,
       proposals: this.proposals,
-      feedbacks: this.feedbacks,
       changes: this.changes,
-      settings: this.settings,
-      model_configs: this.modelConfigs,
-      revision: this.revision,
-    });
+      messages: this.messages,
+      preferences: this.settings,
+    };
   }
 
-  async clearWorkspaceData(): Promise<ApiEnvelope<null>> {
+  async clearWorkspaceData(input: ClearInput): Promise<ApiEnvelope<Ack>> {
     await this.latency();
     this.requireAuth();
+    this.checkRevision(input.base_revision);
+    if (input.confirm_text.trim() !== '清除') {
+      this.fail(422, 'CONFIRM_TEXT_MISMATCH', '确认文字不匹配,请输入“清除”。');
+    }
     this.goals = [];
     this.tasks = [];
     this.availability = [];
@@ -921,7 +941,7 @@ export class MockBackend implements Backend {
     this.messages = [];
     this.changes = [];
     this.revision = 0;
-    return this.wrap(null);
+    return this.wrap({ ok: true, message: '工作区数据已清空。' });
   }
 }
 

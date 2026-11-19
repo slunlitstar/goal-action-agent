@@ -17,7 +17,14 @@ export function ChatPage() {
   const [goalId, setGoalId] = useState<string | null>(null);
 
   const messages = useResource<Message[]>(
-    () => (goalId ? api.listMessages(goalId) : Promise.resolve({ data: [], meta: { request_id: '', revision, provider: 'mock', simulated: false, server_time: '' } })),
+    () =>
+      goalId
+        ? api.listMessages(goalId)
+        : Promise.resolve({
+            data: [],
+            meta: { request_id: '', revision, provider: 'mock', simulated: false, server_time: '' },
+            store_conversation_history: true,
+          }),
     [goalId],
   );
 

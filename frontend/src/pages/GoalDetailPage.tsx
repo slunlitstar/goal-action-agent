@@ -21,7 +21,7 @@ import { EmptyIllustration } from '../components/Illustrations';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { AvailabilityEditor } from '../components/AvailabilityEditor';
 import { ProposalPreview } from '../components/ProposalPreview';
-import { WeekCalendar } from '../components/WeekCalendar';
+import { CalendarPanel } from '../components/CalendarPanel';
 import styles from './GoalDetailPage.module.css';
 
 const ACTION_LABEL: Record<ChangeAction, string> = {
@@ -274,7 +274,7 @@ export function GoalDetailPage() {
           <button className="btn btn-ghost btn-block" onClick={() => setAvailOpen(true)}>
             <CalendarOutlined /> 编辑每日可用时间
           </button>
-          <WeekCalendar goalId={goal.id} today={today} />
+          <CalendarPanel goalId={goal.id} today={today} />
         </div>
       )}
 

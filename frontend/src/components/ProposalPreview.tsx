@@ -55,19 +55,20 @@ export function ProposalPreview({
       <div className={styles.metrics}>
         <div className={styles.metric}>
           <span className={`num ${styles.metricNum}`}>{unknownWorkload ? '待核算' : proposal.capacity.required_remaining_minutes}</span>
-          <span className={styles.metricLabel}>剩余任务(分钟)</span>
+          <span className={styles.metricLabel}>剩余任务</span>
         </div>
         <div className={styles.metric}>
           <span className={`num ${styles.metricNum}`}>{proposal.capacity.available_minutes}</span>
-          <span className={styles.metricLabel}>可用预算(分钟)</span>
+          <span className={styles.metricLabel}>可用预算</span>
         </div>
         <div className={styles.metric}>
           <span className={`num ${styles.metricNum} ${proposal.capacity.deficit_minutes > 0 ? styles.deficit : ''}`}>
             {unknownWorkload ? '待核算' : proposal.capacity.deficit_minutes}
           </span>
-          <span className={styles.metricLabel}>缺口(分钟)</span>
+          <span className={styles.metricLabel}>缺口</span>
         </div>
       </div>
+      <p className={styles.metricUnit}>单位:分钟</p>
 
       {proposal.capacity.conflicts.length > 0 && (
         <ul className={styles.reasons}>

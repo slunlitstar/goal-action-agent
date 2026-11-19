@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App as AntApp, Modal } from 'antd';
+import { App as AntApp, Modal, Switch } from 'antd';
 import { api, describeError, type ExecutionStatus, type Task } from '../api';
 import { useApp } from '../store/AppContext';
 import { PillTabs } from './PillTabs';
@@ -30,14 +30,19 @@ export function FeedbackModal({
   const [remaining, setRemaining] = useState('');
   const [spent, setSpent] = useState('');
   const [note, setNote] = useState('');
+  const [correction, setCorrection] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const hasPrevious = !!task && task.execution_status !== 'todo';
+
   useEffect(() => {
-    if (open) {
-      setStatus('done');
-      setRemaining('');
+    if (open && task) {
+      const previous = task.execution_status !== 'todo' ? task.execution_status : 'done';
+      setStatus(previous);
+      setRemaining(previous === 'partial' && task.remaining_minutes > 0 ? String(task.remaining_minutes) : '');
       setSpent('');
       setNote('');
+      setCorrection(false);
       setSubmitting(false);
     }
   }, [open, task]);
@@ -56,7 +61,7 @@ export function FeedbackModal({
           remaining_minutes: status === 'partial' ? Number(remaining) : status === 'done' ? 0 : null,
           spent_minutes: spent !== '' ? Number(spent) : null,
           note: note.trim() || undefined,
-          is_correction: false,
+          is_correction: correction,
         }),
       );
       message.success('已记录');
@@ -121,6 +126,16 @@ export function FeedbackModal({
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
+
+        {hasPrevious && (
+          <label className={styles.correction}>
+            <span>
+              这是对上次反馈的更正
+              <em>保存后会替换掉上一条记录，不会累加。</em>
+            </span>
+            <Switch checked={correction} onChange={setCorrection} />
+          </label>
+        )}
 
         <button className="btn btn-primary btn-block" disabled={!canSubmit} onClick={submit}>
           {submitting ? '保存中…' : '保存进展'}

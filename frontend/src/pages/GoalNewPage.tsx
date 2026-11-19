@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Spin, Switch } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -8,23 +8,46 @@ import { ProposalPreview } from '../components/ProposalPreview';
 import { Sparkle } from '../components/Illustrations';
 import styles from './GoalNewPage.module.css';
 
+const DRAFT_KEY = 'ict.goal-draft';
+
+type Draft = { title: string; description: string; deadline: string; dailyMinutes: string; replaceBudget: boolean };
+
+function readDraft(): Partial<Draft> | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<Draft>) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function GoalNewPage() {
   const navigate = useNavigate();
   const { run, revision } = useApp();
   const { message } = AntApp.useApp();
   const today = api.serverToday || toDateStr(new Date());
+  const draft = useMemo(readDraft, []);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [deadline, setDeadline] = useState(addDays(today, 7));
-  const [dailyMinutes, setDailyMinutes] = useState('60');
-  const [replaceBudget, setReplaceBudget] = useState(true);
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [description, setDescription] = useState(draft?.description ?? '');
+  const [deadline, setDeadline] = useState(draft?.deadline || addDays(today, 7));
+  const [dailyMinutes, setDailyMinutes] = useState(draft?.dailyMinutes || '60');
+  const [replaceBudget, setReplaceBudget] = useState(draft?.replaceBudget ?? true);
 
   const [step, setStep] = useState<'form' | 'generating' | 'preview'>('form');
   const [goalId, setGoalId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [proposalRevision, setProposalRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  // 表单随时存草稿,离开页面再回来（或误触返回）不用重填。
+  useEffect(() => {
+    if (step !== 'form') return;
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ title, description, deadline, dailyMinutes, replaceBudget } satisfies Draft),
+    );
+  }, [step, title, description, deadline, dailyMinutes, replaceBudget]);
 
   const titleOk = title.trim().length > 0;
   const deadlineOk = deadline.length > 0 && diffDays(today, deadline) >= 0;
@@ -62,6 +85,7 @@ export function GoalNewPage() {
       );
       createdGoalId = created.data.id;
       setGoalId(createdGoalId);
+      sessionStorage.removeItem(DRAFT_KEY);
       const prop = await run(
         api.generateProposal(created.data.id, {
           base_revision: created.meta.revision,

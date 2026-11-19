@@ -211,6 +211,7 @@ export function GoalNewPage() {
           busy={busy}
           onAccept={accept}
           onReject={reject}
+          onEdited={setProposal}
           acceptLabel="确认并保存计划"
         />
       )}

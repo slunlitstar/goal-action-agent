@@ -373,6 +373,7 @@ export function GoalDetailPage() {
               busy={previewBusy}
               onAccept={acceptPreview}
               onReject={rejectPreview}
+              onEdited={setPreview}
             />
           </div>
         </div>

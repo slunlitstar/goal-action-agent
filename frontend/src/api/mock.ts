@@ -457,35 +457,51 @@ export class MockBackend implements Backend {
       this.fail(422, 'NO_AVAILABILITY', '没有可用的时间预算,请先填写每日可用时间。');
     }
     const total = days.reduce((s, d) => s + d.available_minutes, 0);
-    const count = Math.max(3, Math.min(12, Math.ceil(total / 45)));
-    const names = this.initialTaskNames(goal.title, count);
-    const unitMinutes = Math.max(15, Math.min(60, Math.floor(total / count / 5) * 5));
 
+    // 按天切块:每天 45 分钟左右的块,块内时长正好吃满当天预算,
+    // 这样排期一定放得下,不会出现"总量够但拼不进去"的假冲突。
+    const chunks: { date: string; minutes: number }[] = [];
+    for (const d of days.slice(0, 12)) {
+      if (d.available_minutes <= 0) continue;
+      const parts = Math.max(1, Math.round(d.available_minutes / 45));
+      const each = Math.floor(d.available_minutes / parts);
+      for (let i = 0; i < parts; i += 1) {
+        chunks.push({
+          date: d.date,
+          minutes: i === parts - 1 ? d.available_minutes - each * (parts - 1) : each,
+        });
+      }
+    }
+    if (chunks.length === 0) {
+      this.fail(422, 'NO_AVAILABILITY', '可用时间都是 0,先填一个每天能用的时长。');
+    }
+
+    const names = this.initialTaskNames(goal.title, chunks.length);
     const drafts: Task[] = names.map((title, i) => ({
       id: `draft-${i}-${newId().slice(0, 8)}`,
       goal_id: goal.id,
       title,
-      estimated_minutes: unitMinutes,
-      remaining_minutes: unitMinutes,
+      estimated_minutes: chunks[i].minutes,
+      remaining_minutes: chunks[i].minutes,
       execution_status: 'todo' as const,
-      scheduled_date: null,
+      scheduled_date: chunks[i].date,
       required: true,
       notes: '',
     }));
 
-    const { scheduled, conflicts } = this.schedule(drafts, days);
-    const changes: TaskChange[] = scheduled.map((after) => ({
+    const changes: TaskChange[] = drafts.map((after) => ({
       operation: 'create' as const,
       task_id: after.id,
       before: null,
       after,
       reason: '按每日可用时间拆分并排期。',
     }));
+    const requiredMinutes = drafts.reduce((s, t) => s + t.estimated_minutes, 0);
     const capacity = {
-      required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
+      required_remaining_minutes: requiredMinutes,
       available_minutes: total,
-      deficit_minutes: 0,
-      conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
+      deficit_minutes: Math.max(0, requiredMinutes - total),
+      conflicts: [],
     };
 
     return {
@@ -494,10 +510,10 @@ export class MockBackend implements Backend {
       kind: 'initial',
       status: 'pending',
       base_revision: baseRevision,
-      summary: `计划把「${goal.title}」拆成 ${scheduled.length} 个任务,合计约 ${capacity.required_remaining_minutes} 分钟,在 ${goal.deadline} 前完成。`,
-      can_accept: conflicts.length === 0,
-      outcome: conflicts.length === 0 ? 'feasible' : 'infeasible',
-      reasons: conflicts.length ? conflicts : ['每日任务均在预算内,可按时完成。'],
+      summary: `计划把「${goal.title}」拆成 ${drafts.length} 个任务,合计约 ${requiredMinutes} 分钟,在 ${goal.deadline} 前完成。`,
+      can_accept: true,
+      outcome: 'feasible',
+      reasons: ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'],
       changes,
       capacity,
       provider: 'mock',
@@ -603,15 +619,19 @@ export class MockBackend implements Backend {
       }));
       const { scheduled, conflicts } = this.schedule(drafts, days);
       p.changes = scheduled.map((after) => ({ operation: 'create' as const, task_id: after.id, before: null, after, reason: '按修改后的任务拆分。' }));
+      const required = scheduled.reduce((s, t) => s + t.remaining_minutes, 0);
+      const available = days.reduce((s, d) => s + d.available_minutes, 0);
       p.capacity = {
-        required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
-        available_minutes: days.reduce((s, d) => s + d.available_minutes, 0),
-        deficit_minutes: 0,
+        required_remaining_minutes: required,
+        available_minutes: available,
+        deficit_minutes: Math.max(0, required - available),
         conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
       };
       p.can_accept = conflicts.length === 0;
       p.outcome = conflicts.length === 0 ? 'feasible' : 'infeasible';
-      p.reasons = conflicts.length ? conflicts : ['每日任务均在预算内。'];
+      p.reasons = conflicts.length ? conflicts : ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'];
+      const goal = this.goals.find((g) => g.id === p.goal_id);
+      p.summary = `计划把「${goal?.title ?? '目标'}」拆成 ${scheduled.length} 个任务,合计约 ${required} 分钟,在 ${goal?.deadline ?? ''} 前完成。`;
     }
     return this.wrap(p);
   }

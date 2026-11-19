@@ -95,14 +95,42 @@
 .task {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
   text-align: left;
-  padding: 14px 16px;
+  padding: 10px 12px 10px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
   background: var(--surface);
+}
+
+.taskMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+}
+
+.taskChat {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.taskChat:hover {
+  background: var(--pink-soft);
+  color: var(--pink-deep);
 }
 .taskBody {
   flex: 1;

@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { App as AntApp, Modal, Spin } from 'antd';
-import { ArrowLeftOutlined, CalendarOutlined, EditOutlined, RetweetOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  CalendarOutlined,
+  EditOutlined,
+  MessageOutlined,
+  RetweetOutlined,
+} from '@ant-design/icons';
 import {
   api,
   describeError,
@@ -249,20 +255,30 @@ export function GoalDetailPage() {
           ) : (
             <div className="list-gap">
               {sortedTasks.map((t) => (
-                <button key={t.id} className={`${styles.task} card pressable`} onClick={() => setFeedbackTask(t)}>
-                  <StatusChip status={t.execution_status} />
-                  <div className={styles.taskBody}>
-                    <span className={styles.taskTitle}>{t.title}</span>
-                    <span className={styles.taskMeta}>
-                      {t.scheduled_date
-                        ? `${monthDay(t.scheduled_date)} · ${weekdayLabel(t.scheduled_date)}`
-                        : '未排期'}
-                      {t.execution_status !== 'done'
-                        ? ` · 剩 ${minutesLabel(t.remaining_minutes)}`
-                        : ` · ${minutesLabel(t.estimated_minutes)}`}
-                    </span>
-                  </div>
-                </button>
+                <div key={t.id} className={`${styles.task} card`}>
+                  <button className={styles.taskMain} onClick={() => setFeedbackTask(t)}>
+                    <StatusChip status={t.execution_status} />
+                    <div className={styles.taskBody}>
+                      <span className={styles.taskTitle}>{t.title}</span>
+                      <span className={styles.taskMeta}>
+                        {t.scheduled_date
+                          ? `${monthDay(t.scheduled_date)} · ${weekdayLabel(t.scheduled_date)}`
+                          : '未排期'}
+                        {t.execution_status !== 'done'
+                          ? ` · 剩 ${minutesLabel(t.remaining_minutes)}`
+                          : ` · ${minutesLabel(t.estimated_minutes)}`}
+                      </span>
+                    </div>
+                  </button>
+                  <Link
+                    viewTransition
+                    to={`/chat?goal_id=${goal.id}&task_id=${t.id}`}
+                    className={styles.taskChat}
+                    aria-label={`聊聊「${t.title}」`}
+                  >
+                    <MessageOutlined />
+                  </Link>
+                </div>
               ))}
             </div>
           )}

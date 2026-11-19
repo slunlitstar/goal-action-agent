@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { App as AntApp, Select, Spin } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
-import { api, describeError, type ChatTurn, type Goal, type Message } from '../api';
+import { api, describeError, type ChatTurn, type Goal, type Message, type Task } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
@@ -12,9 +12,12 @@ import styles from './ChatPage.module.css';
 export function ChatPage() {
   const { run, revision, poke } = useApp();
   const { message } = AntApp.useApp();
+  const [params] = useSearchParams();
+  const taskId = params.get('task_id');
+  const queryGoalId = params.get('goal_id');
 
   const goals = useResource(() => api.listGoals(), []);
-  const [goalId, setGoalId] = useState<string | null>(null);
+  const [goalId, setGoalId] = useState<string | null>(queryGoalId);
 
   const messages = useResource<Message[]>(
     () =>
@@ -27,6 +30,18 @@ export function ChatPage() {
           }),
     [goalId],
   );
+
+  // 从任务卡片跳进来时,把那条任务的标题显示出来,避免"我在说哪件事"。
+  const detail = useResource(
+    () => (goalId ? api.getGoal(goalId) : Promise.resolve(null as never)),
+    [goalId],
+  );
+  const contextTask: Task | undefined = taskId
+    ? detail.data?.tasks.find((t) => t.id === taskId)
+    : undefined;
+  const historyOn =
+    (messages.envelope as unknown as { store_conversation_history?: boolean } | null)
+      ?.store_conversation_history !== false;
 
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -50,7 +65,9 @@ export function ChatPage() {
     setSending(true);
     setText('');
     try {
-      const res = await run(api.sendMessage({ base_revision: revision, text: t, goal_id: goalId }));
+      const res = await run(
+        api.sendMessage({ base_revision: revision, text: t, goal_id: goalId, task_id: taskId }),
+      );
       setLastTurn(res.data);
       messages.reload();
     } catch (e) {
@@ -104,6 +121,19 @@ export function ChatPage() {
             options={goalList.map((g) => ({ label: g.title, value: g.id }))}
           />
         </div>
+      )}
+
+      {taskId && (
+        <div className={styles.taskChip}>
+          <span className={styles.taskChipLabel}>正在说</span>
+          <span className={styles.taskChipTitle}>{contextTask?.title ?? '这条任务'}</span>
+        </div>
+      )}
+
+      {!historyOn && (
+        <p className={styles.historyOff}>
+          聊天留存已关闭：这次对话不会保存，离开页面后不再显示；任务和进度照常记录。
+        </p>
       )}
 
       <div className={styles.chatWrap}>

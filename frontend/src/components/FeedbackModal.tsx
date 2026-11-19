@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App as AntApp, Modal } from 'antd';
-import { api, isApiError, type ExecutionStatus, type Task } from '../api';
+import { api, describeError, type ExecutionStatus, type Task } from '../api';
 import { useApp } from '../store/AppContext';
 import { PillTabs } from './PillTabs';
 import styles from './FeedbackModal.module.css';
@@ -63,7 +63,7 @@ export function FeedbackModal({
       onSaved();
       onClose();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setSubmitting(false);
     }

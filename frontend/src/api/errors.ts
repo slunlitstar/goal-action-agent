@@ -29,3 +29,28 @@ export class ApiError extends Error {
 export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
+
+/** 把异常翻成一句能给用户看的话;不认识的情况退回 fallback。 */
+export function describeError(e: unknown, fallback: string): string {
+  if (!isApiError(e)) return fallback;
+  switch (e.status) {
+    case 0:
+      return e.message || '连不上后端服务，请检查网络或服务是否启动。';
+    case 401:
+      return '登录状态已失效，请重新解锁。';
+    case 409:
+      return '数据已经更新，请确认最新内容后再试。';
+    case 422:
+      return e.message || '提交的内容不符合要求，请检查后重试。';
+    case 429:
+      return '操作有点频繁，等几秒再试。';
+    case 502:
+    case 503:
+    case 504:
+      return '服务暂时不可用，稍后重试。';
+    default:
+      break;
+  }
+  if (e.status >= 500) return '服务出错了，稍后重试。';
+  return e.message || fallback;
+}

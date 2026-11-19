@@ -4,7 +4,7 @@ import { App as AntApp, Modal, Spin } from 'antd';
 import { ArrowLeftOutlined, CalendarOutlined, EditOutlined, RetweetOutlined } from '@ant-design/icons';
 import {
   api,
-  isApiError,
+  describeError,
   minutesLabel,
   monthDay,
   weekdayLabel,
@@ -83,7 +83,7 @@ export function GoalDetailPage() {
       setEditOpen(false);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setEditBusy(false);
     }
@@ -95,7 +95,7 @@ export function GoalDetailPage() {
       const res = await run(api.generateProposal(goal.id, { base_revision: revision, kind }));
       setPreview(res.data);
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '生成失败,请重试。');
+      message.error(describeError(e, '生成失败,请重试。'));
     }
   }
 
@@ -104,7 +104,7 @@ export function GoalDetailPage() {
       const res = await run(api.getProposal(summaryId));
       setPreview(res.data);
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '加载草案失败。');
+      message.error(describeError(e, '加载草案失败。'));
     }
   }
 
@@ -117,7 +117,7 @@ export function GoalDetailPage() {
       setPreview(null);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '确认失败,请重试。');
+      message.error(describeError(e, '确认失败,请重试。'));
     } finally {
       setPreviewBusy(false);
     }
@@ -131,7 +131,7 @@ export function GoalDetailPage() {
       setPreview(null);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '操作失败。');
+      message.error(describeError(e, '操作失败。'));
     } finally {
       setPreviewBusy(false);
     }

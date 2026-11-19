@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Spin, Switch } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { addDays, api, diffDays, isApiError, toDateStr, type DayBudget, type PlanProposal } from '../api';
+import { addDays, api, diffDays, describeError, toDateStr, type DayBudget, type PlanProposal } from '../api';
 import { useApp } from '../store/AppContext';
 import { ProposalPreview } from '../components/ProposalPreview';
 import { Sparkle } from '../components/Illustrations';
@@ -73,7 +73,7 @@ export function GoalNewPage() {
       setProposalRevision(prop.meta.revision);
       setStep('preview');
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '生成计划失败,请重试。');
+      message.error(describeError(e, '生成计划失败,请重试。'));
       // The goal is already persisted. Retry from its detail page instead of
       // creating a second goal after a model/network failure.
       if (createdGoalId) navigate(`/goals/${createdGoalId}`, { replace: true });
@@ -89,7 +89,7 @@ export function GoalNewPage() {
       message.success('计划已保存,开始行动吧');
       navigate(`/goals/${goalId}`, { replace: true, viewTransition: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '确认失败,请重试。');
+      message.error(describeError(e, '确认失败,请重试。'));
       setBusy(false);
     }
   }
@@ -101,7 +101,7 @@ export function GoalNewPage() {
       await run(api.rejectProposal(proposal.id, { reason: '用户放弃该草案' }));
       navigate('/goals', { replace: true, viewTransition: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '操作失败。');
+      message.error(describeError(e, '操作失败。'));
       setBusy(false);
     }
   }

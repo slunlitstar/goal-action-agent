@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Input, Modal, Spin, Switch } from 'antd';
 import { PlusOutlined, DownloadOutlined, DeleteOutlined, LogoutOutlined } from '@ant-design/icons';
-import { api, isApiError, type ModelConfig, type ModelTestStatus } from '../api';
+import { api, describeError, isApiError, type ModelConfig, type ModelTestStatus } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
@@ -56,7 +56,7 @@ export function SettingsPage() {
       setConfigOpen(false);
       configs.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setCfgBusy(false);
     }
@@ -68,7 +68,7 @@ export function SettingsPage() {
       res.data.status === 'passed' ? message.success(res.data.message) : message.warning(res.data.message);
       configs.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '测试失败。');
+      message.error(describeError(e, '测试失败。'));
     }
   }
 
@@ -101,7 +101,7 @@ export function SettingsPage() {
         await run(api.patchSettings({ model_source: 'agentarts', custom_config_id: null }));
         settings.reload();
       } catch (e) {
-        message.error(isApiError(e) ? e.message : '保存失败。');
+        message.error(describeError(e, '保存失败。'));
       }
       return;
     }
@@ -136,7 +136,7 @@ export function SettingsPage() {
       );
       settings.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败。');
+      message.error(describeError(e, '保存失败。'));
     }
   }
 
@@ -145,7 +145,7 @@ export function SettingsPage() {
       await run(api.patchSettings({ store_conversation_history: v }));
       settings.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败。');
+      message.error(describeError(e, '保存失败。'));
     }
   }
 
@@ -167,7 +167,7 @@ export function SettingsPage() {
         navigate('/unlock', { replace: true });
         return;
       }
-      message.error(isApiError(e) ? e.message : '导出失败。');
+      message.error(describeError(e, '导出失败。'));
     }
   }
 
@@ -202,7 +202,7 @@ export function SettingsPage() {
       await refreshSession();
       navigate('/unlock', { replace: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '退出失败。');
+      message.error(describeError(e, '退出失败。'));
     }
   }
 

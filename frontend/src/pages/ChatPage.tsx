@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { App as AntApp, Select, Spin } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
-import { api, isApiError, type ChatTurn, type Goal, type Message } from '../api';
+import { api, describeError, type ChatTurn, type Goal, type Message } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
@@ -54,7 +54,7 @@ export function ChatPage() {
       setLastTurn(res.data);
       messages.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '发送失败,请重试。');
+      message.error(describeError(e, '发送失败,请重试。'));
     } finally {
       setSending(false);
     }
@@ -79,7 +79,7 @@ export function ChatPage() {
       poke();
       messages.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '记录失败,请重试。');
+      message.error(describeError(e, '记录失败,请重试。'));
     }
   }
 

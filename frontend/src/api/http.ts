@@ -216,7 +216,10 @@ export class HttpBackend implements Backend {
     const res = await this.send('GET', '/workspace/export');
     return (await this.parse(res)) as Record<string, unknown>;
   }
-  clearWorkspaceData(input: ClearInput) { return this.del<Ack>('/workspace/data', input); }
+  clearWorkspaceData(input: ClearInput) {
+    const { scope, ...body } = input;
+    return this.del<Ack>(`/workspace/data?scope=${encodeURIComponent(scope)}`, body);
+  }
 }
 
 // 让 Meta 类型在打包时保持引用,避免 tree-shaking 误删(显式导出供测试用)。

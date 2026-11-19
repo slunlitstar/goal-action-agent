@@ -171,17 +171,22 @@ export function SettingsPage() {
     }
   }
 
-  function clearData() {
+  function clearData(scope: 'conversations' | 'all') {
+    const onlyChat = scope === 'conversations';
     let typed = '';
     modal.confirm({
-      title: '清空全部数据',
+      title: onlyChat ? '清空聊天记录' : '清空全部数据',
       content: (
         <div style={{ display: 'grid', gap: 8 }}>
-          <p style={{ margin: 0 }}>将删除所有目标、任务、消息与配置，且不可恢复。请输入「清除」确认。</p>
+          <p style={{ margin: 0 }}>
+            {onlyChat
+              ? '只删除对话消息，目标、任务和日历保留。请输入「清除」确认。'
+              : '将删除所有目标、任务、消息与配置，且不可恢复。请输入「清除」确认。'}
+          </p>
           <Input placeholder="清除" onChange={(e) => (typed = e.target.value)} />
         </div>
       ),
-      okText: '清空',
+      okText: onlyChat ? '清空聊天' : '清空',
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
@@ -189,8 +194,8 @@ export function SettingsPage() {
           message.error('请先输入「清除」两个字。');
           return Promise.reject();
         }
-        await run(api.clearWorkspaceData({ base_revision: revision, confirm_text: typed.trim() }));
-        message.success('已清空');
+        const res = await run(api.clearWorkspaceData({ base_revision: revision, confirm_text: typed.trim(), scope }));
+        message.success(res.data.message);
         poke();
       },
     });
@@ -310,7 +315,11 @@ export function SettingsPage() {
                 <DownloadOutlined className={styles.rowIcon} />
                 <span>导出工作区数据(JSON)</span>
               </button>
-              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={clearData}>
+              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={() => clearData('conversations')}>
+                <DeleteOutlined className={styles.rowIcon} />
+                <span>清空聊天记录</span>
+              </button>
+              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={() => clearData('all')}>
                 <DeleteOutlined className={styles.rowIcon} />
                 <span>清空全部数据</span>
               </button>

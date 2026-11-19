@@ -953,6 +953,11 @@ export class MockBackend implements Backend {
     if (input.confirm_text.trim() !== '清除') {
       this.fail(422, 'CONFIRM_TEXT_MISMATCH', '确认文字不匹配,请输入“清除”。');
     }
+    if (input.scope === 'conversations') {
+      this.messages = [];
+      this.bump();
+      return this.wrap({ ok: true, message: '聊天记录已清空，目标与任务保留。' });
+    }
     this.goals = [];
     this.tasks = [];
     this.availability = [];

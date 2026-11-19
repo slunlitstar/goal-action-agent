@@ -36,10 +36,12 @@ export interface Ack {
   message: string;
 }
 
-/** 清空工作区数据的请求体：必须带当前修订号与用户输入的确认文字。 */
+/** 清空工作区数据的请求体：必须带当前修订号与用户输入的确认文字；scope 走查询参数。 */
 export interface ClearInput {
   base_revision: number;
   confirm_text: string;
+  /** conversations=只清聊天记录；all=清空全部数据 */
+  scope: 'conversations' | 'all';
 }
 
 export interface ErrorBody {

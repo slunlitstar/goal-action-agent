@@ -2,6 +2,9 @@
 
 A reservation survives an uncertain/crashed call: the same key never invokes the
 model a second time. Success is replayable; unresolved reservations return 409.
+
+聊天 POST 属非业务写：不把响应正文写入持久幂等表，改用进程内短时去重，
+仅记录状态（in_progress/done），避免关闭留存时聊天正文绕道落库。
 """
 import hashlib
 import json
@@ -24,6 +27,18 @@ from app.db.session import SessionLocal
 def _error(code: str, message: str, status: int):
     return JSONResponse(jsonable_encoder({"error": {"code": code, "message": message},
                         "meta": build_meta(0, "none")}), status_code=status)
+
+
+# 聊天路径的进程内短时去重：idempotency_key -> 状态；不保存任何正文
+_short_locks: dict[str, str] = {}
+
+
+def _is_chat_post(path: str, method: str) -> bool:
+    return (
+        method == "POST"
+        and "/goals/" in path
+        and path.endswith("/messages")
+    )
 
 
 def register_request_guards(app: FastAPI):
@@ -52,6 +67,23 @@ def register_request_guards(app: FastAPI):
             uuid.UUID(key)
         except ValueError:
             return _error("VALIDATION_ERROR", "写入请求必须提供 UUID 格式的 Idempotency-Key。", 422)
+
+        # 聊天 POST：进程内短时去重，不读/不缓存正文到持久层
+        if _is_chat_post(path, request.method):
+            state = _short_locks.get(key)
+            if state is not None:
+                # 进行中或已处理都不重复调用、不重放正文
+                return _error(
+                    "REQUEST_IN_PROGRESS",
+                    "该消息已提交或已处理，请刷新查看，不会重复发送。",
+                    409,
+                )
+            _short_locks[key] = "in_progress"
+            try:
+                return await call_next(request)
+            finally:
+                _short_locks[key] = "done"
+
         body = await request.body()
         scope = hashlib.sha256((request.method + " " + path).encode()).hexdigest()
         request_hash = hashlib.sha256(body).hexdigest()

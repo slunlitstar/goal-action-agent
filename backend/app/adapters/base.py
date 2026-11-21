@@ -58,3 +58,13 @@ class PlannerAdapter(ABC):
 
         外部调用在数据库事务之外进行；实现需遵守总超时，不静默切换供应商。
         """
+
+    async def generate_adjustment_plan(
+        self, context: dict
+    ) -> InternalPlanCandidate:
+        """根据最新 context 生成未完成任务的调整候选。
+
+        真实/低代码适配器待接入时覆盖；默认未实现，由服务层转成明确错误，
+        不静默回退到 mock。
+        """
+        raise NotImplementedError("该适配器尚未实现调整链路。")

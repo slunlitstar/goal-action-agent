@@ -24,7 +24,16 @@ def ensure_workspace(db: Session) -> WorkspaceState:
 
 
 def get_revision(db: Session) -> int:
-    return ensure_workspace(db).revision
+    """只读当前 revision。
+
+    工作区尚未初始化（无单行）时返回 0，不创建行、不 flush，
+    避免在 service 已提交之后由 envelope 回读产生游离的未提交写锁。
+    单行的真正创建交给写事务内的 bump_revision/ensure_workspace。
+    """
+    state = db.scalar(
+        select(WorkspaceState).where(WorkspaceState.id == _SINGLETON_ID)
+    )
+    return 0 if state is None else state.revision
 
 
 def bump_revision(db: Session) -> int:

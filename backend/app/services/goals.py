@@ -6,8 +6,16 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationAppError
 from app.core.meta import server_now
-from app.db.models import AvailabilityDay, Goal, PlanProposal, WorkspaceState
-from app.schemas.goal import GoalCreate
+from app.db.models import (
+    AvailabilityDay,
+    ChangeRecord,
+    Goal,
+    PlanProposal,
+    Task,
+    WorkspaceState,
+)
+from app.schemas.common import AvailabilityPatch
+from app.schemas.goal import GoalCreate, GoalPatch
 from app.services import workspace
 from app.services.serializers import (
     availability_to_dict,
@@ -19,6 +27,9 @@ from app.services.serializers import (
 
 def check_base_revision(db: Session, base_revision: int) -> None:
     """核对调用方版本，过期返回 409。"""
+    # 在当前写事务内确保单行存在（首次写入时创建），随本事务一起提交，
+    # 避免行不存在导致条件 UPDATE 匹配 0 行，也避免在事务外惰性创建。
+    workspace.ensure_workspace(db)
     current = workspace.get_revision(db)
     # Conditional write also serializes SQLite writers until this transaction ends.
     locked = db.execute(update(WorkspaceState).where(
@@ -120,3 +131,111 @@ def get_goal_detail(db: Session, goal_id: str) -> dict:
         "availability": [availability_to_dict(d) for d in budget_rows],
         "pending_proposals": [proposal_summary_to_dict(p) for p in pending],
     }
+
+
+def update_goal(
+    db: Session, goal_id: str, payload: GoalPatch
+) -> tuple[dict, int]:
+    """编辑目标基础信息（标题/描述/截止日），返回更新后的 GoalDetail。"""
+    check_base_revision(db, payload.base_revision)
+    goal = db.scalar(select(Goal).where(Goal.id == goal_id))
+    if goal is None:
+        raise NotFoundError("目标不存在。", {"goal_id": goal_id})
+
+    today = server_now().date()
+    edited: list[str] = []
+
+    if payload.title is not None:
+        goal.title = payload.title
+        edited.append("title")
+    if payload.description is not None:
+        goal.description = payload.description
+        edited.append("description")
+    if payload.deadline is not None:
+        # 硬截止校验：不早于当前日期，也不早于已有任务的最晚排期
+        if payload.deadline < today:
+            raise ValidationAppError(
+                "截止日期不能早于当前日期。",
+                {"today": str(today), "deadline": str(payload.deadline)},
+            )
+        latest_task_date = db.scalar(
+            select(Task.scheduled_date)
+            .where(Task.goal_id == goal_id, Task.scheduled_date.is_not(None))
+            .order_by(Task.scheduled_date.desc())
+            .limit(1)
+        )
+        if latest_task_date is not None and payload.deadline < latest_task_date:
+            raise ValidationAppError(
+                "截止日期不能早于已有任务的排期。",
+                {
+                    "latest_task_date": str(latest_task_date),
+                    "deadline": str(payload.deadline),
+                },
+            )
+        goal.deadline = payload.deadline
+        edited.append("deadline")
+
+    if not edited:
+        raise ValidationAppError("没有需要更新的字段。")
+
+    db.add(
+        ChangeRecord(
+            goal_id=goal.id,
+            kind="goal_edited",
+            summary=f"目标信息已更新：{goal.title}",
+            payload={"edited_fields": edited},
+        )
+    )
+    new_revision = workspace.bump_revision(db)
+    db.commit()
+    return get_goal_detail(db, goal.id), new_revision
+
+
+def update_availability(
+    db: Session, payload: AvailabilityPatch
+) -> tuple[dict, int]:
+    """覆盖更新共享预算（显式确认），返回更新后的全部 data.days。"""
+    check_base_revision(db, payload.base_revision)
+    today = server_now().date()
+
+    seen: set = set()
+    for budget in payload.days:
+        if budget.date in seen:
+            raise ValidationAppError(
+                "每日预算日期不能重复。", {"date": str(budget.date)}
+            )
+        seen.add(budget.date)
+        if budget.date < today:
+            raise ValidationAppError(
+                "不能修改当前日期之前的预算。", {"date": str(budget.date)}
+            )
+
+    # 显式确认的覆盖：直接 upsert，不再抛 BUDGET_CONFLICT
+    existing = {row.day_date: row for row in db.scalars(select(AvailabilityDay))}
+    for budget in payload.days:
+        row = existing.get(budget.date)
+        if row is None:
+            db.add(
+                AvailabilityDay(
+                    day_date=budget.date,
+                    available_minutes=budget.available_minutes,
+                )
+            )
+        else:
+            row.available_minutes = budget.available_minutes
+
+    db.add(
+        ChangeRecord(
+            goal_id=None,
+            kind="budget_edited",
+            summary=f"共享预算已更新 {len(seen)} 天。",
+            payload={"days": [str(d) for d in sorted(seen)]},
+        )
+    )
+    new_revision = workspace.bump_revision(db)
+    db.commit()
+
+    rows = db.scalars(
+        select(AvailabilityDay).order_by(AvailabilityDay.day_date)
+    ).all()
+    return {"days": [availability_to_dict(r) for r in rows]}, new_revision

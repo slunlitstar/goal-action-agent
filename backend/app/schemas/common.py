@@ -27,6 +27,15 @@ class DayBudget(BaseModel):
     available_minutes: int = Field(ge=0, le=1440)
 
 
+class AvailabilityPatch(BaseModel):
+    """共享预算覆盖更新：显式确认后整体 upsert。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_revision: int = Field(ge=0)
+    days: list[DayBudget] = Field(min_length=1, max_length=366)
+
+
 class ErrorBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

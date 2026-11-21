@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from datetime import date
+
 from app.adapters.base import InternalPlanCandidate, InternalPlannerTask, PlannerAdapter
 
 
@@ -65,4 +67,72 @@ class MockAdapter(PlannerAdapter):
             questions=[],
             tasks=[],
             total_required_minutes=total_work,
+        )
+
+    async def generate_adjustment_plan(
+        self, context: dict
+    ) -> InternalPlanCandidate:
+        """确定性调整：把未完成任务按可用容量顺延重排，保持任务身份与总量。"""
+        existing_tasks = context.get("tasks", [])
+        availability = context.get("availability", [])
+
+        # 每日可再分配的空闲容量（扣除已有占用）
+        free_capacity: dict[str, int] = {
+            day["date"]: max(
+                0,
+                day["available_minutes"]
+                - day["existing_occupancy_minutes"],
+            )
+            for day in availability
+        }
+        ordered_dates = sorted(free_capacity)
+
+        out: list[InternalPlannerTask] = []
+        feasible = True
+        for task in existing_tasks:
+            need = task["remaining_minutes"] or task["estimated_minutes"]
+            placed: str | None = None
+            # 贪心：取第一个能容纳该任务的日期
+            for candidate_date in ordered_dates:
+                if free_capacity[candidate_date] >= need:
+                    placed = candidate_date
+                    free_capacity[candidate_date] -= need
+                    break
+            if placed is None:
+                feasible = False
+                fallback = task["scheduled_date"] or (
+                    ordered_dates[0] if ordered_dates else str(date.today())
+                )
+                out.append(
+                    InternalPlannerTask(
+                        title=task["title"],
+                        estimated_minutes=need,
+                        scheduled_date=date.fromisoformat(fallback),
+                        required=True,
+                        notes="模拟调整：未找到可行新日期。",
+                    )
+                )
+            else:
+                out.append(
+                    InternalPlannerTask(
+                        title=task["title"],
+                        estimated_minutes=need,
+                        scheduled_date=date.fromisoformat(placed),
+                        required=True,
+                        notes="模拟适配器调整排期，不是真实平台结果。",
+                    )
+                )
+
+        total = sum(item.estimated_minutes for item in out)
+        return InternalPlanCandidate(
+            outcome="feasible" if feasible else "infeasible",
+            summary=(
+                "已按可用容量重新安排未完成任务。"
+                if feasible
+                else "无法在截止前安排全部未完成任务。"
+            ),
+            reasons=[f"未完成任务合计 {total} 分钟，仅调整未完成任务日期。"],
+            questions=[],
+            tasks=out,
+            total_required_minutes=total,
         )

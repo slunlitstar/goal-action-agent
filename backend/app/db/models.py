@@ -71,7 +71,8 @@ class Task(Base):
     goal_id: Mapped[str] = mapped_column(String(36), ForeignKey("goals.id"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     estimated_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
-    remaining_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # blocked/unknown 时剩余量未知，允许为空
+    remaining_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     execution_status: Mapped[str] = mapped_column(String(16), nullable=False, default="todo")
     scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -128,3 +129,104 @@ class IdempotencyRecord(Base):
     status_code: Mapped[int] = mapped_column(Integer, nullable=False, default=200)
     response_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=server_now)
+
+
+# ==================== 第二轮新增模型 ====================
+
+
+class FeedbackRecord(Base):
+    """任务反馈记录：完成/部分/受阻/未知，remaining 与 spent 分开，不互相推算。"""
+
+    __tablename__ = "feedback_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tasks.id"), nullable=False, index=True
+    )
+    goal_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("goals.id"), nullable=False, index=True
+    )
+    execution_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    # 未反馈/未知时可为空；done 归零；partial 必须 >0
+    remaining_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    spent_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    is_correction: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=server_now
+    )
+
+
+class Message(Base):
+    """目标会话消息：user/assistant；extra 保存待确认卡片等结构化附加信息。"""
+
+    __tablename__ = "messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    goal_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("goals.id"), nullable=False, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # 结构化附加：clarification / feedback_suggestion / availability_suggestion / proposal_id
+    extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=server_now
+    )
+
+
+class ModelConfig(Base):
+    """自定义兼容文本模型配置；api_key 仅以 Fernet 加密存储，绝不保存明文。"""
+
+    __tablename__ = "model_configs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    base_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    encrypted_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 仅保存末尾短标识/是否已保存，不含真实 Key
+    key_hint: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    last_test_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="never"
+    )
+    last_tested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_test_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=server_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=server_now,
+        onupdate=server_now,
+    )
+
+
+class AppSettings(Base):
+    """单行（id 固定 1）工作区设置：模型来源、自定义配置、聊天留存偏好。"""
+
+    __tablename__ = "app_settings"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=False
+    )
+    model_source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="agentarts"
+    )
+    custom_config_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("model_configs.id"), nullable=True
+    )
+    store_conversation_history: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=server_now,
+        onupdate=server_now,
+    )

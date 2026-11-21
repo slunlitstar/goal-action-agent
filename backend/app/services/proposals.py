@@ -16,7 +16,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 
-from app.adapters.base import InternalPlanCandidate
+from app.adapters.base import InternalPlanCandidate, InternalPlannerTask
 from app.adapters.factory import get_planner
 from app.core.config import get_settings
 from app.core.errors import (
@@ -33,8 +33,15 @@ from app.db.models import (
     PlanProposal,
     Task,
 )
-from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput, PlanProposal as PublicPlanProposal
+from app.schemas.proposal import (
+    AcceptInput,
+    ProposalGenerate,
+    ProposalPatch,
+    RejectInput,
+    PlanProposal as PublicPlanProposal,
+)
 from app.services import goals as goals_service, workspace
+from app.services.serializers import task_to_dict
 
 
 # ---------------- 上下文构建 ----------------
@@ -79,6 +86,75 @@ def _build_context(db: Session, goal: Goal, today: date) -> dict:
                 "existing_occupancy_minutes": occupancy.get(row.day_date, 0),
             }
             for row in budget_rows
+        ],
+    }
+
+
+def _build_adjust_context(db: Session, goal: Goal, today: date) -> dict:
+    """调整上下文：本目标未完成任务将被整体重排，占用先释放。
+
+    availability 的 existing_occupancy 只统计“其他目标”的未完成任务，
+    避免待重排任务把自己当前的日期占死、导致无法互相移动。
+    """
+    budget_rows = db.scalars(
+        select(AvailabilityDay)
+        .where(
+            AvailabilityDay.day_date >= today,
+            AvailabilityDay.day_date <= goal.deadline,
+        )
+        .order_by(AvailabilityDay.day_date)
+    ).all()
+
+    other_occupancy: dict[date, int] = defaultdict(int)
+    other_tasks = db.scalars(
+        select(Task).where(
+            Task.execution_status != "done",
+            Task.goal_id != goal.id,
+        )
+    ).all()
+    for other in other_tasks:
+        if other.scheduled_date is not None:
+            other_occupancy[other.scheduled_date] += (
+                other.remaining_minutes or 0
+            )
+
+    task_rows = db.scalars(
+        select(Task)
+        .where(Task.goal_id == goal.id)
+        .order_by(Task.created_at)
+    ).all()
+    return {
+        "timezone": "Asia/Shanghai",
+        "current_date": str(today),
+        "workspace_revision": workspace.get_revision(db),
+        "goal": {
+            "title": goal.title,
+            "description": goal.description,
+            "deadline": str(goal.deadline),
+        },
+        "availability": [
+            {
+                "date": str(row.day_date),
+                "available_minutes": row.available_minutes,
+                "existing_occupancy_minutes": other_occupancy.get(
+                    row.day_date, 0
+                ),
+            }
+            for row in budget_rows
+        ],
+        "tasks": [
+            {
+                "id": task.id,
+                "title": task.title,
+                "estimated_minutes": task.estimated_minutes,
+                "remaining_minutes": task.remaining_minutes,
+                "execution_status": task.execution_status,
+                "scheduled_date": (
+                    str(task.scheduled_date) if task.scheduled_date else None
+                ),
+            }
+            for task in task_rows
+            if task.execution_status != "done"
         ],
     }
 
@@ -203,48 +279,106 @@ async def generate_proposal(
     goal = db.scalar(select(Goal).where(Goal.id == goal_id))
     if goal is None:
         raise NotFoundError("目标不存在。", {"goal_id": goal_id})
-    if goal.status != "draft":
-        raise ConflictError("INITIAL_PLAN_EXISTS", "目标已有正式计划，不能再次生成初始计划。")
-
-    if payload.kind == "adjust":
-        # 调整链路在反馈完成后接入，本轮明确不伪造
-        raise ValidationAppError(
-            "调整草案将在反馈链路完成后接入，本轮先联调初始计划。"
-        )
 
     today = server_now().date()
-    context = _build_context(db, goal, today)
     planner = get_planner(get_settings())
-    # Release the read transaction before waiting on a remote model.
-    db.rollback()
-    candidate = await planner.generate_initial_plan(context)
 
-    # The model may have taken seconds: reject stale workspace/date snapshots.
-    db.expire_all()
-    goals_service.check_base_revision(db, payload.base_revision)
-    goal = db.get(Goal, goal_id)
-    if goal is None:
-        raise NotFoundError("目标不存在。")
-    if goal.status != "draft" or server_now().date() != today:
-        raise ConflictError("REVISION_CONFLICT", "生成期间目标状态或日期已变化，请重新生成。")
-
-    budget_rows = db.scalars(select(AvailabilityDay)).all()
-    budget_map = {row.day_date: row.available_minutes for row in budget_rows}
-    assembled = _assemble_payload(
-        candidate=candidate,
-        goal=goal,
-        base_revision=payload.base_revision,
-        provider=planner.provider_name,
-        today=today,
-        budget_map=budget_map,
-        occupancy=_occupancy_map(db),
-    )
+    if payload.kind == "initial":
+        if goal.status != "draft":
+            raise ConflictError(
+                "INITIAL_PLAN_EXISTS", "目标已有正式计划，不能再次生成初始计划。"
+            )
+        context = _build_context(db, goal, today)
+        # 等待远程模型前释放读事务
+        db.rollback()
+        candidate = await planner.generate_initial_plan(context)
+        db.expire_all()
+        goals_service.check_base_revision(db, payload.base_revision)
+        goal = db.get(Goal, goal_id)
+        if goal is None:
+            raise NotFoundError("目标不存在。")
+        if goal.status != "draft" or server_now().date() != today:
+            raise ConflictError(
+                "REVISION_CONFLICT", "生成期间目标状态或日期已变化，请重新生成。"
+            )
+        budget_rows = db.scalars(select(AvailabilityDay)).all()
+        budget_map = {row.day_date: row.available_minutes for row in budget_rows}
+        assembled = _assemble_payload(
+            candidate=candidate,
+            goal=goal,
+            base_revision=payload.base_revision,
+            provider=planner.provider_name,
+            today=today,
+            budget_map=budget_map,
+            occupancy=_occupancy_map(db),
+        )
+    else:  # adjust
+        if goal.status != "active":
+            raise ValidationAppError("仅已确认正式计划的目标才能生成调整草案。")
+        context = _build_adjust_context(db, goal, today)
+        db.rollback()
+        try:
+            candidate = await planner.generate_adjustment_plan(context)
+        except NotImplementedError:
+            raise ExternalFailureError("当前适配器尚未支持调整链路。") from None
+        db.expire_all()
+        goals_service.check_base_revision(db, payload.base_revision)
+        goal = db.get(Goal, goal_id)
+        if (
+            goal is None
+            or goal.status != "active"
+            or server_now().date() != today
+        ):
+            raise ConflictError(
+                "REVISION_CONFLICT", "生成期间目标状态或日期已变化，请重新生成。"
+            )
+        budget_rows = db.scalars(select(AvailabilityDay)).all()
+        budget_map = {row.day_date: row.available_minutes for row in budget_rows}
+        existing = {
+            t.title: t
+            for t in db.scalars(
+                select(Task).where(Task.goal_id == goal.id)
+            )
+        }
+        date_overrides: dict[str, date | None] = {}
+        changes: list[dict] = []
+        for internal in candidate.tasks:
+            current = existing.get(internal.title)
+            if current is None:
+                raise ExternalFailureError(
+                    "调整候选引用了无法对应现有任务的条目，未保存草案。"
+                )
+            before = task_to_dict(current)
+            after = {
+                **before,
+                "scheduled_date": str(internal.scheduled_date),
+            }
+            date_overrides[current.id] = internal.scheduled_date
+            changes.append({
+                "operation": "update",
+                "task_id": current.id,
+                "before": before,
+                "after": after,
+                "reason": payload.instruction or "调整排期",
+            })
+        capacity, conflicts = _adjust_capacity(
+            db, goal, date_overrides, today, budget_map
+        )
+        can_accept = candidate.outcome == "feasible" and not conflicts
+        assembled = {
+            "summary": candidate.summary,
+            "can_accept": can_accept,
+            "outcome": candidate.outcome,
+            "reasons": candidate.reasons,
+            "changes": changes,
+            "capacity": capacity,
+        }
 
     proposal_id = str(uuid.uuid4())
     proposal_data = {
         "id": proposal_id,
         "goal_id": goal.id,
-        "kind": "initial",
+        "kind": payload.kind,
         "status": "pending",
         "base_revision": payload.base_revision,
         "provider": planner.provider_name,
@@ -260,7 +394,7 @@ async def generate_proposal(
         PlanProposal(
             id=proposal_id,
             goal_id=goal.id,
-            kind="initial",
+            kind=payload.kind,
             status="pending",
             base_revision=payload.base_revision,
             outcome=candidate.outcome,
@@ -309,6 +443,72 @@ def _revalidate_for_accept(db: Session, record: PlanProposal) -> None:
             )
 
 
+def _accept_adjustment(
+    db: Session, record: PlanProposal, payload: AcceptInput
+) -> tuple[dict, int]:
+    """接受调整草案：仅更新未完成任务日期，不创建/删除任务，不改变目标状态。"""
+    current_revision = workspace.get_revision(db)
+    if payload.base_revision != current_revision:
+        raise ConflictError(
+            "REVISION_CONFLICT",
+            "草案版本过期，请刷新后重新生成。",
+            {"current_revision": current_revision},
+        )
+    goals_service.check_base_revision(db, current_revision)
+    if not record.payload.get("can_accept"):
+        raise ValidationAppError("该调整草案不可接受，请查看容量冲突说明。")
+
+    goal = db.get(Goal, record.goal_id)
+    budget_rows = db.scalars(select(AvailabilityDay)).all()
+    budget_map = {row.day_date: row.available_minutes for row in budget_rows}
+
+    date_overrides: dict[str, date | None] = {}
+    for change in record.payload["changes"]:
+        task = db.get(Task, change["task_id"])
+        if task is None or task.execution_status == "done":
+            raise ConflictError(
+                "DONE_PROTECTED", "调整期间任务状态已变化，请刷新后重新生成。"
+            )
+        new_date = date.fromisoformat(change["after"]["scheduled_date"])
+        date_overrides[task.id] = new_date
+        task.scheduled_date = new_date
+
+    # 接受前用最新 DB 再次复核容量
+    _, conflicts = _adjust_capacity(
+        db, goal, date_overrides, server_now().date(), budget_map
+    )
+    if conflicts:
+        raise ConflictError(
+            "CAPACITY_CONFLICT", "接受时复核发现容量冲突，请刷新后重新生成。"
+        )
+
+    new_revision = workspace.bump_revision(db)
+    db.add(
+        ChangeRecord(
+            goal_id=goal.id,
+            kind="adjustment_accepted",
+            summary=record.payload["summary"],
+            payload={"proposal_id": record.id, "revision": new_revision},
+        )
+    )
+
+    record.status = "accepted"
+    record.applied_at = server_now()
+    record.payload = {
+        **record.payload,
+        "status": "accepted",
+        "applied_revision": new_revision,
+    }
+    db.commit()
+    return (
+        {
+            "proposal": record.payload,
+            "goal_detail": goals_service.get_goal_detail(db, goal.id),
+        },
+        new_revision,
+    )
+
+
 def accept_proposal(
     db: Session,
     proposal_id: str,
@@ -321,6 +521,10 @@ def accept_proposal(
             f"草案当前状态为 {record.status}，无法接受。",
             {"status": record.status},
         )
+
+    # 调整草案走独立的 update 事务；初始草案走下面的 create 事务
+    if record.kind == "adjust":
+        return _accept_adjustment(db, record, payload)
 
     current_revision = workspace.get_revision(db)
     # 幂等/版本核对：调用方版本与草案基线都必须等于当前 revision
@@ -410,3 +614,178 @@ def reject_proposal(
         rejected_payload,
         workspace.get_revision(db),
     )
+
+
+# ---------------- 草案编辑（PATCH）与调整容量重算 ----------------
+
+def _adjust_capacity(
+    db: Session,
+    goal: Goal,
+    date_overrides: dict[str, date | None],
+    today: date,
+    budget_map: dict[date, int],
+) -> tuple[dict, list[dict]]:
+    """按调整后的日期重算未完成任务的每日负载、冲突与总量（不改变数据）。"""
+    tasks = db.scalars(
+        select(Task).where(
+            Task.goal_id == goal.id, Task.execution_status != "done"
+        )
+    ).all()
+
+    effective: dict[str, date | None] = {}
+    day_load: dict[date, int] = defaultdict(int)
+    total_required = 0
+    for task in tasks:
+        d = date_overrides.get(task.id, task.scheduled_date)
+        effective[task.id] = d
+        remaining = task.remaining_minutes or 0
+        total_required += remaining
+        if d is not None:
+            day_load[d] += remaining
+
+    conflicts: list[dict] = []
+    for day, load in day_load.items():
+        ids = [tid for tid, d in effective.items() if d == day]
+        if day < today or day > goal.deadline:
+            conflicts.append({
+                "code": "DATE_OUT_OF_RANGE",
+                "message": f"日期 {day} 超出当前日期到截止日的范围。",
+                "task_ids": ids,
+                "date": str(day),
+            })
+        if load > budget_map.get(day, 0):
+            conflicts.append({
+                "code": "DAILY_CAPACITY_EXCEEDED",
+                "message": (
+                    f"日期 {day} 排期 {load} 分钟，超过预算 {budget_map.get(day, 0)} 分钟。"
+                ),
+                "task_ids": ids,
+                "date": str(day),
+            })
+
+    total_available = sum(
+        budget_map.get(d, 0) for d in budget_map if today <= d <= goal.deadline
+    )
+    capacity = {
+        "required_remaining_minutes": total_required,
+        "available_minutes": total_available,
+        "deficit_minutes": max(0, total_required - total_available),
+        "conflicts": conflicts,
+    }
+    return capacity, conflicts
+
+
+def patch_proposal(
+    db: Session,
+    proposal_id: str,
+    payload: ProposalPatch,
+) -> tuple[dict, int]:
+    """编辑 pending 草案：initial 用 initial_tasks，adjust 用 adjustments，整体重建快照。"""
+    goals_service.check_base_revision(db, payload.base_revision)
+    record = _get_record(db, proposal_id)
+    if record.status != "pending":
+        raise ConflictError(
+            "PROPOSAL_NOT_PENDING",
+            f"草案当前状态为 {record.status}，无法编辑。",
+            {"status": record.status},
+        )
+
+    goal = db.get(Goal, record.goal_id)
+    today = server_now().date()
+    budget_rows = db.scalars(select(AvailabilityDay)).all()
+    budget_map = {row.day_date: row.available_minutes for row in budget_rows}
+
+    if record.kind == "initial":
+        # initial 仅接受 initial_tasks，且不可夹带 adjustments
+        if payload.initial_tasks is None or payload.adjustments is not None:
+            raise ValidationAppError(
+                "initial 草案仅接受 initial_tasks，且不可同时提供 adjustments。"
+            )
+        internal_tasks = [
+            InternalPlannerTask(
+                title=draft.title,
+                estimated_minutes=draft.estimated_minutes,
+                scheduled_date=draft.scheduled_date,
+                required=draft.required,
+                notes=draft.notes,
+            )
+            for draft in payload.initial_tasks
+        ]
+        candidate = InternalPlanCandidate(
+            outcome="feasible",
+            summary=record.payload.get("summary", "初始计划（已编辑）。"),
+            reasons=[],
+            questions=[],
+            tasks=internal_tasks,
+            total_required_minutes=sum(
+                draft.estimated_minutes for draft in payload.initial_tasks
+            ),
+        )
+        reassembled = _assemble_payload(
+            candidate=candidate,
+            goal=goal,
+            base_revision=payload.base_revision,
+            provider=record.payload.get("provider", "mock"),
+            today=today,
+            budget_map=budget_map,
+            occupancy=_occupancy_map(db),
+        )
+        new_payload = {
+            **record.payload,
+            **reassembled,
+            "base_revision": payload.base_revision,
+        }
+    else:
+        # adjust 仅接受 adjustments，且不可夹带 initial_tasks
+        if payload.adjustments is None or payload.initial_tasks is not None:
+            raise ValidationAppError(
+                "adjust 草案仅接受 adjustments，且不可同时提供 initial_tasks。"
+            )
+        date_overrides: dict[str, date | None] = {}
+        changes: list[dict] = []
+        for adjustment in payload.adjustments:
+            task = db.get(Task, adjustment.task_id)
+            if task is None or task.goal_id != goal.id:
+                raise NotFoundError(
+                    "调整任务不存在。", {"task_id": adjustment.task_id}
+                )
+            if task.execution_status == "done":
+                raise ConflictError(
+                    "DONE_PROTECTED",
+                    "不能调整已完成任务。",
+                    {"task_id": task.id},
+                )
+            before = task_to_dict(task)
+            after = {
+                **before,
+                "scheduled_date": (
+                    str(adjustment.scheduled_date)
+                    if adjustment.scheduled_date is not None
+                    else None
+                ),
+            }
+            date_overrides[task.id] = adjustment.scheduled_date
+            changes.append({
+                "operation": "update",
+                "task_id": task.id,
+                "before": before,
+                "after": after,
+                "reason": "调整排期",
+            })
+
+        capacity, conflicts = _adjust_capacity(
+            db, goal, date_overrides, today, budget_map
+        )
+        can_accept = not conflicts
+        new_payload = {
+            **record.payload,
+            "changes": changes,
+            "capacity": capacity,
+            "can_accept": can_accept,
+            "base_revision": payload.base_revision,
+        }
+
+    # 整体赋值保存（JSON 列不追踪原地修改）；编辑不提升 revision
+    record.payload = new_payload
+    db.commit()
+    return new_payload, workspace.get_revision(db)

@@ -6,7 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.core.meta import envelope
 from app.db.session import get_db
-from app.schemas.proposal import AcceptInput, ProposalGenerate, RejectInput
+from app.schemas.proposal import (
+    AcceptInput,
+    ProposalGenerate,
+    ProposalPatch,
+    RejectInput,
+)
 from app.services import proposals as proposals_service, workspace
 
 router = APIRouter(tags=["proposals"])
@@ -43,6 +48,22 @@ def accept_proposal(
     data, new_revision = proposals_service.accept_proposal(db, proposal_id, payload)
     provider = data["proposal"]["provider"]
     return envelope(data, revision=new_revision, provider=provider, simulated=provider == "mock")
+
+
+@router.patch("/proposals/{proposal_id}")
+def patch_proposal(
+    proposal_id: str,
+    payload: ProposalPatch,
+    db: Session = Depends(get_db),
+) -> dict:
+    data, revision = proposals_service.patch_proposal(db, proposal_id, payload)
+    provider = data["provider"]
+    return envelope(
+        data,
+        revision=revision,
+        provider=provider,
+        simulated=provider == "mock",
+    )
 
 
 @router.post("/proposals/{proposal_id}/reject")

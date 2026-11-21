@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -15,10 +15,13 @@ from app.core.jsonutil import json_dumps
 
 _settings = get_settings()
 
-# SQLite 需要 check_same_thread=False；其他后端忽略该参数
+_is_sqlite = _settings.database_url.startswith("sqlite")
+
+# SQLite 需要 check_same_thread=False；timeout 设 busy_timeout（秒），
+# 让锁等待自动重试而不是立即报 database is locked。
 _connect_args = (
-    {"check_same_thread": False}
-    if _settings.database_url.startswith("sqlite")
+    {"check_same_thread": False, "timeout": 30}
+    if _is_sqlite
     else {}
 )
 
@@ -30,6 +33,17 @@ engine = create_engine(
     # 让 JSON 列能序列化 payload 中的 date/datetime
     json_serializer=json_dumps,
 )
+
+
+if _is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        # WAL：单写多读，显著降低写锁与读互斥；synchronous=NORMAL 兼顾安全与性能
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.close()
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
 

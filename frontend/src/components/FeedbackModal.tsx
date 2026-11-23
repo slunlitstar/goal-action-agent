@@ -22,7 +22,7 @@ export function FeedbackModal({
   task: Task | null;
   open: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (status: ExecutionStatus) => void;
 }) {
   const { run, revision } = useApp();
   const { message } = AntApp.useApp();
@@ -65,7 +65,7 @@ export function FeedbackModal({
         }),
       );
       message.success('已记录');
-      onSaved();
+      onSaved(status);
       onClose();
     } catch (e) {
       message.error(describeError(e, '保存失败,请重试。'));

@@ -2,12 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { App as AntApp, Select, Spin } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
-import { api, describeError, type ChatTurn, type Goal, type Message, type Task } from '../api';
+import { api, describeError, isRevisionConflict, type ChatTurn, type Goal, type Message, type Task } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
 import { EmptyIllustration } from '../components/Illustrations';
 import styles from './ChatPage.module.css';
+
+type LocalMessage = { key: string; role: 'user' | 'assistant'; content: string };
+
+const STATUS_LABEL: Record<string, string> = {
+  done: '已完成',
+  partial: '部分完成',
+  blocked: '受阻',
+  unknown: '不确定',
+};
+
+function shortMinutes(minutes: number | null | undefined): string {
+  return typeof minutes === 'number' ? `${minutes} 分钟` : '';
+}
 
 export function ChatPage() {
   const { run, revision, poke } = useApp();
@@ -45,7 +58,12 @@ export function ChatPage() {
 
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // 关闭留存时后端不保存,当次对话靠本地这份列表显示;留存开启时等服务端历史追上就清掉。
+  const [session, setSession] = useState<LocalMessage[]>([]);
   const [lastTurn, setLastTurn] = useState<ChatTurn | null>(null);
+  // 卡片绑定"生成时的目标 + 版本",切目标或数据变了就不能再拿它提交。
+  const [turnAt, setTurnAt] = useState<{ goalId: string; revision: number } | null>(null);
+  const seq = useRef(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -55,22 +73,75 @@ export function ChatPage() {
     }
   }, [goals.data, goalId]);
 
+  // 切换目标:旧目标的建议不能留着被误确认。
+  useEffect(() => {
+    setLastTurn(null);
+    setTurnAt(null);
+    setSession([]);
+  }, [goalId]);
+
+  useEffect(() => {
+    if (!historyOn) return;
+    const history = messages.data ?? [];
+    setSession((prev) => {
+      if (prev.length === 0) return prev;
+      const tail = history.slice(-prev.length);
+      const covered =
+        tail.length === prev.length &&
+        tail.every((m, i) => m.role === prev[i].role && m.content === prev[i].content);
+      return covered ? [] : prev;
+    });
+  }, [messages.data, historyOn]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.data]);
+  }, [messages.data, session, lastTurn]);
+
+  function pushLocal(role: LocalMessage['role'], content: string) {
+    seq.current += 1;
+    setSession((prev) => [...prev, { key: `local-${seq.current}`, role, content }]);
+  }
+
+  /** 卡片生成后数据又变了:提示重新核对,不再用新版本号包装旧建议。 */
+  function ensureFresh(): boolean {
+    if (!turnAt || !goalId) return true;
+    if (turnAt.goalId !== goalId) {
+      message.warning('这条建议属于上一个目标，请重新生成。');
+      setLastTurn(null);
+      setTurnAt(null);
+      return false;
+    }
+    if (turnAt.revision !== revision) {
+      message.warning('数据已经更新，请重新核对这条建议。');
+      setLastTurn(null);
+      setTurnAt(null);
+      return false;
+    }
+    return true;
+  }
 
   async function send() {
     const t = text.trim();
-    if (!t || !goalId) return;
+    if (!t || !goalId || sending) return;
     setSending(true);
     setText('');
     try {
+      const at = { goalId, revision };
       const res = await run(
         api.sendMessage({ base_revision: revision, text: t, goal_id: goalId, task_id: taskId }),
       );
+      // 服务端已经存了这次对话时，本地不再留副本，避免历史回来时重复显示
+      if (res.data.history_stored) {
+        setSession([]);
+        messages.reload();
+      } else {
+        pushLocal('user', t);
+        if (res.data.reply) pushLocal('assistant', res.data.reply);
+      }
       setLastTurn(res.data);
-      messages.reload();
+      setTurnAt(at);
     } catch (e) {
+      setText(t);
       message.error(describeError(e, '发送失败,请重试。'));
     } finally {
       setSending(false);
@@ -79,7 +150,7 @@ export function ChatPage() {
 
   async function confirmSuggestion(turn: ChatTurn) {
     const s = turn.feedback_suggestion;
-    if (!s) return;
+    if (!s || !ensureFresh()) return;
     try {
       await run(
         api.saveFeedback(s.task_id, {
@@ -93,15 +164,49 @@ export function ChatPage() {
       );
       message.success('已记录');
       setLastTurn(null);
+      setTurnAt(null);
       poke();
       messages.reload();
     } catch (e) {
+      // 版本冲突说明这条建议已经过期，直接丢掉，避免用户反复点
+      if (isRevisionConflict(e)) dismiss();
       message.error(describeError(e, '记录失败,请重试。'));
     }
   }
 
+  async function confirmAvailability(turn: ChatTurn) {
+    const days = turn.availability_suggestion ?? [];
+    if (!days.length || !ensureFresh()) return;
+    try {
+      await run(api.patchAvailability({ base_revision: revision, days }));
+      message.success('可用时间已保存');
+      setLastTurn(null);
+      setTurnAt(null);
+      poke();
+      messages.reload();
+      detail.reload();
+    } catch (e) {
+      if (isRevisionConflict(e)) dismiss();
+      message.error(describeError(e, '保存失败,请重试。'));
+    }
+  }
+
+  function dismiss() {
+    setLastTurn(null);
+    setTurnAt(null);
+  }
+
   const goalList = goals.data ?? [];
   const contextGoal: Goal | undefined = goalList.find((g) => g.id === goalId);
+  const history = messages.data ?? [];
+  const suggestionTask = lastTurn?.feedback_suggestion
+    ? detail.data?.tasks.find((x) => x.id === lastTurn.feedback_suggestion?.task_id)
+    : undefined;
+  const hasSuggestions =
+    !!lastTurn?.feedback_suggestion ||
+    (lastTurn?.availability_suggestion?.length ?? 0) > 0 ||
+    !!lastTurn?.proposal_id;
+  const showEmpty = !messages.loading && history.length === 0 && session.length === 0 && !lastTurn;
 
   return (
     <div className={`screen ${styles.screen}`}>
@@ -137,13 +242,13 @@ export function ChatPage() {
       )}
 
       <div className={styles.chatWrap}>
-        {messages.loading && (
+        {messages.loading && session.length === 0 && (
           <div className="center-spin">
             <Spin />
           </div>
         )}
 
-        {!messages.loading && (messages.data ?? []).length === 0 && (
+        {showEmpty && (
           <div className="empty-box">
             <div className="ill">
               <EmptyIllustration kind="chat" />
@@ -152,10 +257,22 @@ export function ChatPage() {
           </div>
         )}
 
-        {(messages.data ?? []).length > 0 && (
+        {(history.length > 0 || session.length > 0 || hasSuggestions) && (
           <div className={styles.messages}>
-            {(messages.data ?? []).map((m) => (
-              <div key={m.id} className={`${styles.bubble} ${m.role === 'user' ? styles.user : styles.assistant}`}>
+            {history.map((m) => (
+              <div
+                key={m.id}
+                className={`${styles.bubble} ${m.role === 'user' ? styles.user : styles.assistant}`}
+              >
+                {m.content}
+              </div>
+            ))}
+
+            {session.map((m) => (
+              <div
+                key={m.key}
+                className={`${styles.bubble} ${m.role === 'user' ? styles.user : styles.assistant}`}
+              >
                 {m.content}
               </div>
             ))}
@@ -166,31 +283,66 @@ export function ChatPage() {
 
             {lastTurn?.feedback_suggestion && (
               <div className={styles.actionCard}>
+                <p className={styles.actionTitle}>确认这条记录</p>
                 <p className={styles.actionText}>
-                  {lastTurn.clarification ?? '要不要把这个进展记下来?'}
+                  {suggestionTask ? `${suggestionTask.title} · ` : ''}
+                  {STATUS_LABEL[lastTurn.feedback_suggestion.execution_status] ??
+                    lastTurn.feedback_suggestion.execution_status}
+                  {lastTurn.feedback_suggestion.execution_status === 'partial' &&
+                  lastTurn.feedback_suggestion.remaining_minutes != null
+                    ? ` · 还剩 ${shortMinutes(lastTurn.feedback_suggestion.remaining_minutes)}`
+                    : ''}
+                  {lastTurn.feedback_suggestion.spent_minutes != null
+                    ? ` · 已花 ${shortMinutes(lastTurn.feedback_suggestion.spent_minutes)}`
+                    : ''}
+                </p>
+                <p className={styles.actionHint}>
+                  {lastTurn.clarification ?? '确认后才会写进正式记录。'}
                 </p>
                 <div className={styles.actionBtns}>
                   <button className="btn btn-primary" onClick={() => confirmSuggestion(lastTurn)}>
                     确认记录
                   </button>
-                  <button className="btn btn-ghost" onClick={() => setLastTurn(null)}>
+                  <button className="btn btn-ghost" onClick={dismiss}>
                     先不管
                   </button>
                 </div>
               </div>
             )}
 
-            {lastTurn?.proposal_id && !lastTurn.feedback_suggestion && (
+            {(lastTurn?.availability_suggestion?.length ?? 0) > 0 && (
+              <div className={styles.actionCard}>
+                <p className={styles.actionTitle}>确认新的可用时间</p>
+                <ul className={styles.dayList}>
+                  {(lastTurn?.availability_suggestion ?? []).map((d) => (
+                    <li key={d.date}>
+                      <span>{d.date}</span>
+                      <strong>{d.available_minutes} 分钟</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.actionHint}>确认后才会保存,不会自动重排现有任务。</p>
+                <div className={styles.actionBtns}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => lastTurn && confirmAvailability(lastTurn)}
+                  >
+                    保存可用时间
+                  </button>
+                  <button className="btn btn-ghost" onClick={dismiss}>
+                    先不改
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {lastTurn?.proposal_id && (
               <div className={styles.actionCard}>
                 <p className={styles.actionText}>{lastTurn.clarification ?? '调整方案已生成。'}</p>
                 <Link viewTransition to={`/goals/${contextGoal?.id ?? ''}`} className="btn btn-primary">
                   去预览方案
                 </Link>
               </div>
-            )}
-
-            {lastTurn?.availability_suggestion && lastTurn.availability_suggestion.length > 0 && (
-              <div className={styles.clarify}>已按新的可用时间更新了排期建议。</div>
             )}
 
             <div ref={bottomRef} />

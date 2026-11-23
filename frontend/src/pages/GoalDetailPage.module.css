@@ -92,6 +92,30 @@
   margin-bottom: 2px;
 }
 
+/* 反馈没做完后出现的「要不要调整」提示条 */
+.adjustPrompt {
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--pink);
+  border-radius: var(--radius-md);
+  background: var(--pink-soft);
+}
+
+.adjustPromptText {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.adjustPromptRow {
+  display: flex;
+  gap: 8px;
+}
+
+.adjustPromptRow > :first-child {
+  flex: 1;
+}
+
 .task {
   display: flex;
   align-items: center;

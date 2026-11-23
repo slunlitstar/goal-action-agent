@@ -30,6 +30,11 @@ export function isApiError(e: unknown): e is ApiError {
   return e instanceof ApiError;
 }
 
+/** 版本冲突(409):页面据此提示刷新,并把过期的候选卡丢掉。 */
+export function isRevisionConflict(e: unknown): boolean {
+  return isApiError(e) && e.status === 409;
+}
+
 /** 把异常翻成一句能给用户看的话;不认识的情况退回 fallback。 */
 export function describeError(e: unknown, fallback: string): string {
   if (!isApiError(e)) return fallback;

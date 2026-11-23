@@ -57,6 +57,7 @@ export function GoalDetailPage() {
 
   const [tab, setTab] = useState<'tasks' | 'calendar' | 'changes'>('tasks');
   const [feedbackTask, setFeedbackTask] = useState<Task | null>(null);
+  const [adjustPrompt, setAdjustPrompt] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [preview, setPreview] = useState<PlanProposal | null>(null);
@@ -233,6 +234,25 @@ export function GoalDetailPage() {
 
       {tab === 'tasks' && (
         <div className={styles.tabBody}>
+          {adjustPrompt && (
+            <div className={styles.adjustPrompt}>
+              <p className={styles.adjustPromptText}>这次没做完，剩余任务可能要顺延。</p>
+              <div className={styles.adjustPromptRow}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setAdjustPrompt(false);
+                    generateProposal('adjust');
+                  }}
+                >
+                  生成调整方案
+                </button>
+                <button className="btn btn-ghost" onClick={() => setAdjustPrompt(false)}>
+                  先不用
+                </button>
+              </div>
+            </div>
+          )}
           <div className={styles.taskActions}>
             {isDraft ? (
               <button className="btn btn-primary btn-block" onClick={() => generateProposal('initial')}>
@@ -329,7 +349,11 @@ export function GoalDetailPage() {
         task={feedbackTask}
         open={feedbackTask != null}
         onClose={() => setFeedbackTask(null)}
-        onSaved={poke}
+        onSaved={(status) => {
+          poke();
+          // 没做完/受阻时顺手给一条生成调整方案的入口，形成「反馈 → 调整」的闭环
+          setAdjustPrompt(status === 'partial' || status === 'blocked');
+        }}
       />
 
       <AvailabilityEditor

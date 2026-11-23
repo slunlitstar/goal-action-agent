@@ -781,6 +781,14 @@ export class MockBackend implements Backend {
       this.proposals.unshift(adjust);
       proposalId = adjust.id;
       clarification = adjust.can_accept ? '调整方案已生成,可在目标页预览并确认。' : '调整后时间仍不够,建议增加可用时间或缩小范围。';
+    } else if (/只有|没空|腾不出|加班|可用时间/.test(text)) {
+      // 只给建议,不落库:用户确认前不能改正式预算
+      const todayStr = this.today();
+      availabilitySuggestion.push(
+        { date: addDays(todayStr, 1), available_minutes: 30 },
+        { date: addDays(todayStr, 2), available_minutes: 0 },
+      );
+      reply = '听起来这两天的可用时间变了。我按「明天 30 分钟、后天 0 分钟」记了两个候选,确认后我再保存。';
     } else if (/今天|时间|预算|能.*吗|来得及/.test(text)) {
       const open = this.tasks.filter((t) => t.goal_id === goalId && t.execution_status !== 'done');
       const remaining = open.reduce((s, t) => s + t.remaining_minutes, 0);

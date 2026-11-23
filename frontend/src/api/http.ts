@@ -49,9 +49,28 @@ export class HttpBackend implements Backend {
   readonly simulated = false;
   readonly serverToday: string = '';
 
+  /**
+   * 同一个操作(方法 + 路径 + body 完全一致)在重试时复用同一个幂等键,
+   * 成功后清掉。这样网络抖动或用户连点重试不会被后端当成两次新写入,
+   * 而真正的新操作(内容变了)自然换键。
+   */
+  private pendingKeys = new Map<string, string>();
+
+  private opSignature(method: string, path: string, body?: unknown): string {
+    return `${method} ${path} ${body === undefined ? '' : JSON.stringify(body)}`;
+  }
+
   private async send(method: string, path: string, body?: unknown, idempotent = false): Promise<Response> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (idempotent) headers['Idempotency-Key'] = newId();
+    if (idempotent) {
+      const sig = this.opSignature(method, path, body);
+      let key = this.pendingKeys.get(sig);
+      if (!key) {
+        key = newId();
+        this.pendingKeys.set(sig, key);
+      }
+      headers['Idempotency-Key'] = key;
+    }
     try {
       return await fetch(`${BASE}${path}`, {
         method,
@@ -86,8 +105,20 @@ export class HttpBackend implements Backend {
   }
 
   private async request<T>(method: string, path: string, body?: unknown, idempotent = false): Promise<ApiEnvelope<T>> {
-    const res = await this.send(method, path, body, idempotent);
-    return (await this.parse(res)) as ApiEnvelope<T>;
+    const sig = this.opSignature(method, path, body);
+    try {
+      const res = await this.send(method, path, body, idempotent);
+      const data = (await this.parse(res)) as ApiEnvelope<T>;
+      // 成功或明确的业务拒绝(4xx)都算这次操作已完成,清掉键;
+      // 只有网络失败、429、5xx 才保留,允许用同一个键重试。
+      this.pendingKeys.delete(sig);
+      return data;
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : 0;
+      const keep = status === 0 || status === 429 || status >= 500;
+      if (!keep) this.pendingKeys.delete(sig);
+      throw err;
+    }
   }
 
   private get<T>(path: string): Promise<ApiEnvelope<T>> {
@@ -100,7 +131,8 @@ export class HttpBackend implements Backend {
     return this.request<T>('PATCH', path, body, idempotent);
   }
   private del<T>(path: string, body?: unknown): Promise<ApiEnvelope<T>> {
-    return this.request<T>('DELETE', path, body);
+    // 契约里三个 DELETE 都要求 Idempotency-Key(header, required)
+    return this.request<T>('DELETE', path, body, true);
   }
 
   // session

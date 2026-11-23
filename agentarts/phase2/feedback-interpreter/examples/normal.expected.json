@@ -1,0 +1,18 @@
+{
+  "reply": "待你分别确认后，记录单元2剩余15分钟，以及明天可用预算0分钟。",
+  "clarification": null,
+  "feedback_suggestion": {
+    "task_id": "55555555-5555-4555-8555-000000000002",
+    "execution_status": "partial",
+    "remaining_minutes": 15,
+    "spent_minutes": null,
+    "note": "单元2还剩15分钟。",
+    "needs_clarification": false
+  },
+  "availability_suggestion": [
+    {
+      "date": "2026-11-20",
+      "available_minutes": 0
+    }
+  ]
+}

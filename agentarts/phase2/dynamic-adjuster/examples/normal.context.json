@@ -1,0 +1,67 @@
+{
+  "timezone": "Asia/Shanghai",
+  "current_date": "2026-11-20",
+  "workspace_revision": 12,
+  "goal": {
+    "id": "44444444-4444-4444-8444-000000000001",
+    "title": "课程复习",
+    "deadline": "2026-11-23",
+    "description": "复习三个必需单元，无先后依赖。本轮只允许移动未完成任务日期。"
+  },
+  "tasks": [
+    {
+      "id": "55555555-5555-4555-8555-000000000001",
+      "title": "复习单元1",
+      "execution_status": "done",
+      "estimated_minutes": 30,
+      "remaining_minutes": 0,
+      "scheduled_date": "2026-11-18",
+      "required": true,
+      "goal_id": "44444444-4444-4444-8444-000000000001"
+    },
+    {
+      "id": "55555555-5555-4555-8555-000000000002",
+      "title": "复习单元2",
+      "execution_status": "partial",
+      "estimated_minutes": 30,
+      "remaining_minutes": 15,
+      "scheduled_date": "2026-11-19",
+      "required": true,
+      "goal_id": "44444444-4444-4444-8444-000000000001"
+    },
+    {
+      "id": "55555555-5555-4555-8555-000000000003",
+      "title": "复习单元3",
+      "execution_status": "todo",
+      "estimated_minutes": 30,
+      "remaining_minutes": 30,
+      "scheduled_date": "2026-11-20",
+      "required": true,
+      "goal_id": "44444444-4444-4444-8444-000000000001"
+    }
+  ],
+  "availability": [
+    {
+      "date": "2026-11-20",
+      "available_minutes": 0,
+      "existing_occupancy_minutes": 0
+    },
+    {
+      "date": "2026-11-21",
+      "available_minutes": 30,
+      "existing_occupancy_minutes": 15
+    },
+    {
+      "date": "2026-11-22",
+      "available_minutes": 30,
+      "existing_occupancy_minutes": 0
+    },
+    {
+      "date": "2026-11-23",
+      "available_minutes": 0,
+      "existing_occupancy_minutes": 0
+    }
+  ],
+  "tasks_complete": true,
+  "occupancy_scope": "other_goals_only"
+}

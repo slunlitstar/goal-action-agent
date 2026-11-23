@@ -1,0 +1,66 @@
+{
+  "timezone": "Asia/Shanghai",
+  "current_date": "2026-11-20",
+  "workspace_revision": 12,
+  "goal": {
+    "id": "44444444-4444-4444-8444-000000000001",
+    "title": "课程复习",
+    "deadline": "2026-11-23"
+  },
+  "sources": [
+    {
+      "id": "88888888-8888-4888-8888-000000000001",
+      "kind": "user_observation",
+      "text": "用户曾报告一次复习时把手机放远，没有再查看消息；只观察过一次，不能证明因果或长期有效。"
+    }
+  ],
+  "experiences": [
+    {
+      "id": "77777777-7777-4777-8777-000000000001",
+      "title": "复习时把手机放远",
+      "applicable_when": "复习时可能受到手机消息干扰。",
+      "lesson": "可尝试把手机放远，之后观察查看消息的次数。",
+      "limitations": "仅有一次用户报告，不能保证有效。",
+      "source_refs": ["88888888-8888-4888-8888-000000000001"],
+      "confirmed": true,
+      "active": true,
+      "deleted": false
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000002",
+      "title": "复习时关闭手机通知（已停用）",
+      "applicable_when": "复习时可能受到手机消息干扰。",
+      "lesson": "复习时关闭消息通知。",
+      "confirmed": true,
+      "active": false,
+      "deleted": false
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000003",
+      "title": "复习时暂时关机（已删除）",
+      "applicable_when": "复习时可能受到手机消息干扰。",
+      "lesson": "复习时暂时关机。",
+      "confirmed": true,
+      "active": false,
+      "deleted": true
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000004",
+      "title": "复习时请家人保管手机（尚未确认）",
+      "applicable_when": "复习时可能受到手机消息干扰。",
+      "lesson": "请家人暂时保管手机。",
+      "confirmed": false,
+      "active": true,
+      "deleted": false
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000005",
+      "title": "户外跑步前检查鞋带",
+      "applicable_when": "准备进行户外跑步时。",
+      "lesson": "出发前检查鞋带是否系紧。",
+      "confirmed": true,
+      "active": true,
+      "deleted": false
+    }
+  ]
+}

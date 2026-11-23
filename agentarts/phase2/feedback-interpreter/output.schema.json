@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeedbackInterpreterCandidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "reply",
+    "clarification",
+    "feedback_suggestion",
+    "availability_suggestion"
+  ],
+  "properties": {
+    "reply": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16000
+    },
+    "clarification": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "feedback_suggestion": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "execution_status": {
+              "type": "string",
+              "enum": [
+                "todo",
+                "partial",
+                "done",
+                "blocked",
+                "unknown"
+              ]
+            },
+            "remaining_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1440
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "spent_minutes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1440
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "needs_clarification": {
+              "const": false
+            }
+          },
+          "required": [
+            "task_id",
+            "execution_status",
+            "remaining_minutes",
+            "spent_minutes",
+            "note",
+            "needs_clarification"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "execution_status": {
+                    "const": "done"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "remaining_minutes": {
+                    "const": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "execution_status": {
+                    "const": "partial"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "remaining_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "availability_suggestion": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "available_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "date",
+          "available_minutes"
+        ]
+      }
+    }
+  }
+}

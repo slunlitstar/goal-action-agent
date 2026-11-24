@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExperienceReviewerInternalCandidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reply", "questions", "review", "experience_suggestion", "experience_references"],
+  "properties": {
+    "reply": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "questions": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/text"}},
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["facts", "cause_hypotheses", "trial", "observations"],
+      "properties": {
+        "facts": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/statement"}},
+        "cause_hypotheses": {
+          "type": "array", "maxItems": 10,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["statement", "origin", "source_refs"],
+            "properties": {
+              "statement": {"$ref": "#/$defs/text"},
+              "origin": {"enum": ["user_reported", "model_suggested"]},
+              "source_refs": {"$ref": "#/$defs/source_refs"}
+            }
+          }
+        },
+        "trial": {
+          "anyOf": [
+            {"type": "null"},
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["action", "decision", "source_refs"],
+              "properties": {
+                "action": {"$ref": "#/$defs/text"},
+                "decision": {"enum": ["suggested", "user_decided"]},
+                "source_refs": {"$ref": "#/$defs/source_refs"}
+              }
+            }
+          ]
+        },
+        "observations": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/statement"}}
+      }
+    },
+    "experience_suggestion": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["title", "applicable_when", "lesson", "limitations", "evidence_status", "source_refs"],
+          "properties": {
+            "title": {"$ref": "#/$defs/text"},
+            "applicable_when": {"$ref": "#/$defs/text"},
+            "lesson": {"$ref": "#/$defs/text"},
+            "limitations": {"$ref": "#/$defs/text"},
+            "evidence_status": {"enum": ["pending_observation", "user_reported_observation"]},
+            "source_refs": {"$ref": "#/$defs/source_refs"}
+          }
+        }
+      ]
+    },
+    "experience_references": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["experience_id", "application_reason"],
+        "properties": {
+          "experience_id": {"type": "string", "format": "uuid"},
+          "application_reason": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+    "source_refs": {
+      "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 200}
+    },
+    "statement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["statement", "source_refs"],
+      "properties": {
+        "statement": {"$ref": "#/$defs/text"},
+        "source_refs": {"$ref": "#/$defs/source_refs"}
+      }
+    }
+  }
+}

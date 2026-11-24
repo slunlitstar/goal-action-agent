@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConversationEntryCandidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reply", "clarification", "feedback_suggestion", "availability_suggestion"],
+  "properties": {
+    "reply": {"type": "string", "minLength": 1, "maxLength": 16000},
+    "clarification": {"type": ["string", "null"], "minLength": 1},
+    "feedback_suggestion": {"const": null},
+    "availability_suggestion": {"type": "array", "maxItems": 0}
+  }
+}

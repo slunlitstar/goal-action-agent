@@ -1,6 +1,12 @@
 # AgentArts配置与验证
 
-[lowcode-initial-planner](lowcode-initial-planner/README.md)：新的任务型低代码初始规划工作流。专用DeepSeek模型服务已接入，三个真实工作流API分支验证通过；提供独立Python调用器及[B接入说明](lowcode-initial-planner/API接入与B交接.md)。后端联调、确认保存和多Agent协作尚未验证。
+[lowcode-initial-planner](lowcode-initial-planner/README.md)：新的任务型低代码初始规划工作流。专用DeepSeek模型服务已接入，三个真实工作流API分支验证通过；提供独立Python调用器及[B接入说明](lowcode-initial-planner/API接入与B交接.md)。联调分支已验证正常分支真实页面生成、确认保存和刷新读回；多Agent协作待验证。
+
+[第二阶段启动与最小协作](phase2/启动核对与最小协作方案.md)：以80c9927为基线，列明可复用配置、A0–A4职责、确认边界、最小协作关口及B/C依赖。
+
+[2026-11-22接入材料与联调交接](phase2/接入材料与联调交接_2026-11-22.md)：本轮平台样例测试已收口，汇总A0–A4输入输出、实际证据范围、内部草案与B/C对齐事项；正式API及确认保存/经验检索仍待联调，不重复要求已有样例运行。
+
+[进度快照](phase2/进度快照_2026-11-22.md)与[后端经验契约提案审阅](phase2/经验契约增补提案审阅_2026-11-22.md)：暂存接续点、已验证范围与后续契约对齐建议；没有提交Git或代用户确认提案。
 
 [initial-planner](initial-planner/README.md)：此前Managed Agents方案的历史材料，保留原记录和代码；新低代码调用器不导入该方案或复用其凭据。
 

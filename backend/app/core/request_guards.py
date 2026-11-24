@@ -41,6 +41,15 @@ def _is_chat_post(path: str, method: str) -> bool:
     )
 
 
+def _is_review_post(path: str, method: str) -> bool:
+    # 复盘结果不持久化、不 bump，正文同样不进持久幂等表
+    return (
+        method == "POST"
+        and "/goals/" in path
+        and path.endswith("/reviews")
+    )
+
+
 def register_request_guards(app: FastAPI):
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -68,8 +77,10 @@ def register_request_guards(app: FastAPI):
         except ValueError:
             return _error("VALIDATION_ERROR", "写入请求必须提供 UUID 格式的 Idempotency-Key。", 422)
 
-        # 聊天 POST：进程内短时去重，不读/不缓存正文到持久层
-        if _is_chat_post(path, request.method):
+        # 聊天/复盘 POST：进程内短时去重，不读/不缓存正文到持久层
+        if _is_chat_post(path, request.method) or _is_review_post(
+            path, request.method
+        ):
             state = _short_locks.get(key)
             if state is not None:
                 # 进行中或已处理都不重复调用、不重放正文

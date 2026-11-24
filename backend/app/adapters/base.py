@@ -13,10 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class InternalPlannerTask(BaseModel):
-    """模型返回的单个任务（内部格式）。"""
+    """模型返回的单个任务（内部格式）。
+
+    调整链路必须携带真实任务编号 task_id，后端按编号匹配而非标题；
+    初始规划为新建任务，task_id 留空（由后端生成正式 ID）。
+    """
 
     model_config = ConfigDict(extra="forbid")
 
+    task_id: str | None = Field(default=None, max_length=36)
     title: str = Field(min_length=1, max_length=200)
     estimated_minutes: int = Field(ge=1, le=1440)
     scheduled_date: date

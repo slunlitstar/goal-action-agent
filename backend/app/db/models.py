@@ -230,3 +230,92 @@ class AppSettings(Base):
         default=server_now,
         onupdate=server_now,
     )
+
+
+# ==================== 复盘经验模型 ====================
+
+
+class Experience(Base):
+    """复盘经验：确认保存后持久化，独立于聊天。
+
+    定稿状态语义（见 经验契约增补提案审阅 2.1）：
+    - lifecycle_status 管理确认/停用：confirmed / inactive；
+    - evidence_status 独立描述证据程度：pending_observation /
+      user_reported_observation，与确认/启用分离；
+    - enabled 需用户明确授权，观察回填不会自动启用；
+    - outcome=effective 仅代表用户评价，不代表因果已证明。
+
+    复杂嵌套（facts/cause_hypotheses/trial/observations/source_refs）
+    以 JSON 保留 A4 完整逐项结构，避免静默只取第一项。
+    """
+
+    __tablename__ = "experiences"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    # 来源关联，均可空；目标/任务/反馈移除时解除绑定（SET NULL）
+    goal_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("goals.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    task_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("tasks.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    feedback_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("feedback_records.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    situation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # 对齐 A4 applicable_when
+    applicability: Mapped[str] = mapped_column(Text, nullable=False)
+    # 方法总结与限制（不能用 attempt 替代 lesson）
+    lesson: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    limitations: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    lifecycle_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="confirmed"
+    )
+    evidence_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pending_observation"
+    )
+    outcome: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unknown"
+    )
+    # 原因假设核实状态；模型不能设置 verified，仅服务端依据来源处理
+    hypothesis_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="unverified"
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    reference_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
+
+    # 嵌套逐项结构（A4 五字段中的 review 内容）
+    facts: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    cause_hypotheses: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    trial: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    observations: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    source_refs: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+
+    observed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=server_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=server_now,
+        onupdate=server_now,
+    )

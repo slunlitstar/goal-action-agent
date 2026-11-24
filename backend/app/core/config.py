@@ -51,6 +51,13 @@ class Settings:
         self.access_password: str = os.getenv("APP_ACCESS_PASSWORD", "")
         self.encryption_key: str = os.getenv("APP_ENCRYPTION_KEY", "")
 
+        # A0 发布 API（普通聊天/A2/A3/A4 统一入口，2026-11-24 接入资料）
+        # 入站 Key 与底层模型服务 Key 不同，仅服务端私密配置，不进前端/Git/日志
+        self.a0_invoke_url: str = os.getenv("A0_INVOKE_URL", "").strip()
+        self.a0_api_key: str = os.getenv("A0_API_KEY", "").strip()
+        self.a0_invoke_mode: str = os.getenv("A0_INVOKE_MODE", "published").strip()
+        self.a0_timeout_seconds: int = int(os.getenv("A0_TIMEOUT_SECONDS", "60"))
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

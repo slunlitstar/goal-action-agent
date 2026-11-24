@@ -8,7 +8,9 @@
 """
 from __future__ import annotations
 
+import re
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,6 +21,15 @@ from app.db.models import Goal, Message, Task
 from app.schemas.message import ChatInput
 from app.services.settings import ensure_app_settings
 from app.services.serializers import _aware
+
+# 否定词（不含“不”，避免“不会”这类受阻词被误判为否定）
+_NEGATION_WORDS = ("没", "未", "别", "尚未")
+_DONE_WORDS = ("完成", "做完", "搞定", "学完")
+_BLOCK_WORDS = ("卡住", "受阻", "不会", "太难")
+# “还剩15分钟 / 剩15分钟”
+_REMAINING_RE = re.compile(r"剩\s*(\d+)\s*分钟?")
+# “用了45分钟 / 花了30分钟 / 投入40分钟”
+_SPENT_RE = re.compile(r"(?:用了|花了|投入|用了我|花了我)\s*(\d+)\s*分钟")
 
 
 def _message_to_dict(message: Message) -> dict:
@@ -60,53 +71,115 @@ def _resolve_task(
     return task
 
 
+def _is_negated(text: str) -> bool:
+    return any(word in text for word in _NEGATION_WORDS)
+
+
+def _extract_int(pattern: re.Pattern, text: str) -> int | None:
+    match = pattern.search(text)
+    return int(match.group(1)) if match else None
+
+
+def _resolve_date_word(text: str):
+    """按业务当前日期解析“今天/明天”；未说明日期返回 None。"""
+    today = server_now().date()
+    if "明天" in text:
+        return today + timedelta(days=1)
+    if "今天" in text:
+        return today
+    return None
+
+
 def _understand(text: str, task: Task | None) -> dict:
     """本地确定性理解：返回 ChatTurn 的各字段（不含 history_stored）。"""
     feedback_suggestion = None
     availability_suggestion: list[dict] = []
     clarification = None
     proposal_id = None
+    negated = _is_negated(text)
 
-    # 反馈类：完成
-    if task is not None and any(k in text for k in ("完成", "做完", "搞定", "学完")):
-        feedback_suggestion = {
-            "task_id": task.id,
-            "execution_status": "done",
-            "remaining_minutes": 0,
-            "spent_minutes": task.estimated_minutes,
-            "note": "聊天提取的完成反馈，待确认。",
-            "needs_clarification": False,
-        }
-        reply = f"我理解为「{task.title}」已完成。请确认后我再更新进度。"
+    if task is not None:
+        # 显式剩余量与实际投入；未提及则保持未知，不互相推算
+        remaining = _extract_int(_REMAINING_RE, text)
+        spent = _extract_int(_SPENT_RE, text)
+        has_done_word = any(w in text for w in _DONE_WORDS)
+        has_block_word = any(w in text for w in _BLOCK_WORDS)
 
-    # 反馈类：受阻
-    elif task is not None and any(k in text for k in ("卡住", "受阻", "不会", "太难")):
-        feedback_suggestion = {
-            "task_id": task.id,
-            "execution_status": "blocked",
-            "remaining_minutes": None,
-            "spent_minutes": None,
-            "note": "聊天提取的受阻反馈，待确认。",
-            "needs_clarification": False,
-        }
-        reply = f"我理解为「{task.title}」目前受阻。请确认后我再记录。"
+        if has_block_word and not negated:
+            # 受阻：剩余与投入都未知
+            feedback_suggestion = {
+                "task_id": task.id,
+                "execution_status": "blocked",
+                "remaining_minutes": None,
+                "spent_minutes": spent,
+                "note": "聊天提取的受阻反馈，待确认。",
+                "needs_clarification": False,
+            }
+            reply = f"我理解为「{task.title}」目前受阻。请确认后我再记录。"
 
-    # 预算建议
-    elif any(k in text for k in ("时间不够", "预算", "加时间", "没空", "忙")):
-        # 建议在明天追加 30 分钟（仅建议，不直接写）
-        suggestion_date = server_now().date()
-        availability_suggestion = [
-            {"date": suggestion_date, "available_minutes": 60}
-        ]
-        reply = "我可以建议调整明日预算到 60 分钟，请确认后我再更新。"
+        elif remaining is not None and remaining > 0:
+            # 明确部分完成：保留具体剩余量，不判 done
+            feedback_suggestion = {
+                "task_id": task.id,
+                "execution_status": "partial",
+                "remaining_minutes": remaining,
+                "spent_minutes": spent,
+                "note": "聊天提取的部分进度，待确认。",
+                "needs_clarification": False,
+            }
+            reply = (
+                f"我理解为「{task.title}」还剩 {remaining} 分钟。"
+                "请确认后我再更新进度。"
+            )
 
-    # 澄清：信息不足的疑问
-    elif task is None and any(k in text for k in ("怎么", "吗", "？", "?")):
+        elif has_done_word and not negated:
+            # 明确完成：剩余归零；投入未说则保持 None，不拿估时顶替
+            feedback_suggestion = {
+                "task_id": task.id,
+                "execution_status": "done",
+                "remaining_minutes": 0,
+                "spent_minutes": spent,
+                "note": "聊天提取的完成反馈，待确认。",
+                "needs_clarification": False,
+            }
+            reply = f"我理解为「{task.title}」已完成。请确认后我再更新进度。"
+
+        elif has_done_word and negated:
+            # “还没完成/没做完”：明确不是 done，澄清剩余量，不伪造状态
+            clarification = (
+                "你说还没完成，请告诉我还剩多少分钟，我再给你准确记录。"
+            )
+            reply = clarification
+
+        else:
+            clarification = "我没太理解，你是想记录完成、部分进度，还是遇到困难？"
+            reply = clarification
+
+    elif any(w in text for w in ("没时间", "没空")):
+        # “没空/没时间”：只在用户明确的日期给 0 分钟建议，不自行补 60
+        target_date = _resolve_date_word(text)
+        if target_date is None:
+            clarification = "你说没时间，请告诉我是今天还是明天，我再给预算建议。"
+            reply = clarification
+        else:
+            availability_suggestion = [
+                {"date": target_date, "available_minutes": 0}
+            ]
+            reply = (
+                f"我会建议把 {target_date} 的可用时间调整为 0 分钟，"
+                "请确认后我再更新。"
+            )
+
+    elif any(w in text for w in ("加时间", "增加", "预算")):
+        # 没有明确日期与数字，不擅自补时，先澄清
+        clarification = "请告诉我想把哪一天调整为多少分钟，我再给建议。"
+        reply = clarification
+
+    elif any(w in text for w in ("怎么", "吗", "？", "?")):
         clarification = "为了准确帮你，请告诉我具体指哪一项任务。"
         reply = "我需要先确认一下。"
 
     else:
-        # 普通问答
         reply = "收到。我可以帮你记录进度、调整预算或重新安排计划，告诉我具体要做什么即可。"
 
     return {

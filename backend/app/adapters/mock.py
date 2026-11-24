@@ -72,11 +72,26 @@ class MockAdapter(PlannerAdapter):
     async def generate_adjustment_plan(
         self, context: dict
     ) -> InternalPlanCandidate:
-        """确定性调整：把未完成任务按可用容量顺延重排，保持任务身份与总量。"""
+        """确定性调整：按真实编号把未完成任务顺延重排，保持任务身份与总量。"""
         existing_tasks = context.get("tasks", [])
         availability = context.get("availability", [])
 
-        # 每日可再分配的空闲容量（扣除已有占用）
+        # 剩余量未知（None）：无法可靠重排，返回需澄清，不假设为 0 或满量
+        unknown = [t for t in existing_tasks if t["remaining_minutes"] is None]
+        if unknown:
+            return InternalPlanCandidate(
+                outcome="needs_clarification",
+                summary="存在剩余量未知的任务，暂时无法给出可接受的调整。",
+                reasons=[
+                    f"任务「{t['title']}」剩余量未知，请先澄清还剩多少分钟。"
+                    for t in unknown
+                ],
+                questions=["请补充上述任务还剩多少分钟，再重新生成调整。"],
+                tasks=[],
+                total_required_minutes=0,
+            )
+
+        # 每日可再分配的空闲容量（context 已只含其他目标占用）
         free_capacity: dict[str, int] = {
             day["date"]: max(
                 0,
@@ -90,7 +105,7 @@ class MockAdapter(PlannerAdapter):
         out: list[InternalPlannerTask] = []
         feasible = True
         for task in existing_tasks:
-            need = task["remaining_minutes"] or task["estimated_minutes"]
+            need = task["remaining_minutes"]  # 此处已确定非 None
             placed: str | None = None
             # 贪心：取第一个能容纳该任务的日期
             for candidate_date in ordered_dates:
@@ -105,6 +120,7 @@ class MockAdapter(PlannerAdapter):
                 )
                 out.append(
                     InternalPlannerTask(
+                        task_id=task["id"],
                         title=task["title"],
                         estimated_minutes=need,
                         scheduled_date=date.fromisoformat(fallback),
@@ -115,6 +131,7 @@ class MockAdapter(PlannerAdapter):
             else:
                 out.append(
                     InternalPlannerTask(
+                        task_id=task["id"],
                         title=task["title"],
                         estimated_minutes=need,
                         scheduled_date=date.fromisoformat(placed),

@@ -46,16 +46,30 @@ from app.services.serializers import task_to_dict
 
 # ---------------- 上下文构建 ----------------
 
-def _occupancy_map(db: Session) -> dict[date, int]:
-    """工作区未完成任务的每日剩余占用（所有目标共享容量）。"""
+def _occupancy_map(
+    db: Session, exclude_goal_id: str | None = None
+) -> tuple[dict[date, int], dict[date, list[str]]]:
+    """未完成任务的每日占用，区分“确定”与“未知”。
+
+    返回 (occupancy, unknown)：
+    - occupancy: date -> 确定剩余分钟合计（remaining 非 None）；
+    - unknown:   date -> [task_id]，remaining 为 None 的任务，不能当 0，
+      否则会高估可用容量；由容量校验加 WORKLOAD_UNKNOWN 冲突并拦截接受。
+    exclude_goal_id 用于调整上下文，排除待重排的本目标。
+    """
     occupancy: dict[date, int] = defaultdict(int)
-    unfinished = db.scalars(
-        select(Task).where(Task.execution_status != "done")
-    ).all()
-    for task in unfinished:
-        if task.scheduled_date is not None:
+    unknown: dict[date, list[str]] = defaultdict(list)
+    stmt = select(Task).where(Task.execution_status != "done")
+    if exclude_goal_id is not None:
+        stmt = stmt.where(Task.goal_id != exclude_goal_id)
+    for task in db.scalars(stmt).all():
+        if task.scheduled_date is None:
+            continue
+        if task.remaining_minutes is None:
+            unknown[task.scheduled_date].append(task.id)
+        else:
             occupancy[task.scheduled_date] += task.remaining_minutes
-    return occupancy
+    return occupancy, unknown
 
 
 def _build_context(db: Session, goal: Goal, today: date) -> dict:
@@ -68,7 +82,7 @@ def _build_context(db: Session, goal: Goal, today: date) -> dict:
         )
         .order_by(AvailabilityDay.day_date)
     ).all()
-    occupancy = _occupancy_map(db)
+    occupancy, _unknown = _occupancy_map(db)
 
     return {
         "timezone": "Asia/Shanghai",
@@ -105,18 +119,10 @@ def _build_adjust_context(db: Session, goal: Goal, today: date) -> dict:
         .order_by(AvailabilityDay.day_date)
     ).all()
 
-    other_occupancy: dict[date, int] = defaultdict(int)
-    other_tasks = db.scalars(
-        select(Task).where(
-            Task.execution_status != "done",
-            Task.goal_id != goal.id,
-        )
-    ).all()
-    for other in other_tasks:
-        if other.scheduled_date is not None:
-            other_occupancy[other.scheduled_date] += (
-                other.remaining_minutes or 0
-            )
+    # 复用统一占用：existing_occupancy 只含其他目标；未知剩余量不写为 0
+    other_occupancy, _other_unknown = _occupancy_map(
+        db, exclude_goal_id=goal.id
+    )
 
     task_rows = db.scalars(
         select(Task)
@@ -169,6 +175,7 @@ def _assemble_payload(
     today: date,
     budget_map: dict[date, int],
     occupancy: dict[date, int],
+    unknown: dict[date, list[str]],
 ) -> dict:
     """把内部候选转换为对外 PlanProposal，后端重算容量并生成任务 ID。"""
     assembled: list[tuple[str, object, dict]] = []
@@ -203,6 +210,19 @@ def _assemble_payload(
                     "date": str(day),
                 }
             )
+        # 该日存在剩余量未知的占用任务：不能当 0，拦截并要求澄清
+        if unknown.get(day):
+            conflicts.append(
+                {
+                    "code": "WORKLOAD_UNKNOWN",
+                    "message": (
+                        f"日期 {day} 存在剩余量未知的任务，无法核对容量，"
+                        "请先澄清剩余分钟。"
+                    ),
+                    "task_ids": list(unknown[day]),
+                    "date": str(day),
+                }
+            )
         budget = budget_map.get(day, 0)
         used = occupancy.get(day, 0)
         if load + used > budget:
@@ -215,6 +235,21 @@ def _assemble_payload(
                     "task_ids": [
                         tid for tid, internal, _ in assembled if internal.scheduled_date == day
                     ],
+                    "date": str(day),
+                }
+            )
+
+    # 本候选未排任务、但其他目标在某日有未知占用，也要拦截，不能漏报
+    for day, task_ids in unknown.items():
+        if today <= day <= goal.deadline and not any(
+            c["code"] == "WORKLOAD_UNKNOWN" and c["date"] == str(day)
+            for c in conflicts
+        ):
+            conflicts.append(
+                {
+                    "code": "WORKLOAD_UNKNOWN",
+                    "message": f"日期 {day} 存在剩余量未知的任务，无法核对容量。",
+                    "task_ids": list(task_ids),
                     "date": str(day),
                 }
             )
@@ -303,6 +338,7 @@ async def generate_proposal(
             )
         budget_rows = db.scalars(select(AvailabilityDay)).all()
         budget_map = {row.day_date: row.available_minutes for row in budget_rows}
+        occ_now, unknown_now = _occupancy_map(db)
         assembled = _assemble_payload(
             candidate=candidate,
             goal=goal,
@@ -310,7 +346,8 @@ async def generate_proposal(
             provider=planner.provider_name,
             today=today,
             budget_map=budget_map,
-            occupancy=_occupancy_map(db),
+            occupancy=occ_now,
+            unknown=unknown_now,
         )
     else:  # adjust
         if goal.status != "active":
@@ -334,20 +371,38 @@ async def generate_proposal(
             )
         budget_rows = db.scalars(select(AvailabilityDay)).all()
         budget_map = {row.day_date: row.available_minutes for row in budget_rows}
-        existing = {
-            t.title: t
+        # 按真实任务编号（而非标题）建立本目标任务索引
+        existing_by_id = {
+            t.id: t
             for t in db.scalars(
                 select(Task).where(Task.goal_id == goal.id)
             )
         }
+        unfinished_ids = {
+            t.id for t in existing_by_id.values()
+            if t.execution_status != "done"
+        }
         date_overrides: dict[str, date | None] = {}
         changes: list[dict] = []
+        referenced: list[str] = []
         for internal in candidate.tasks:
-            current = existing.get(internal.title)
+            if not internal.task_id:
+                raise ExternalFailureError(
+                    "调整候选未携带真实任务编号，未保存草案。"
+                )
+            # 伪造编号或其他目标编号：本目标索引中查无此任务
+            current = existing_by_id.get(internal.task_id)
             if current is None:
                 raise ExternalFailureError(
-                    "调整候选引用了无法对应现有任务的条目，未保存草案。"
+                    "调整候选引用了不存在或不属于本目标的任务编号，未保存草案。"
                 )
+            if current.execution_status == "done":
+                raise ConflictError(
+                    "DONE_PROTECTED",
+                    "不能调整已完成任务。",
+                    {"task_id": current.id},
+                )
+            referenced.append(current.id)
             before = task_to_dict(current)
             after = {
                 **before,
@@ -361,6 +416,17 @@ async def generate_proposal(
                 "after": after,
                 "reason": payload.instruction or "调整排期",
             })
+
+        # 重复编号：同一任务不能被调整两次
+        if len(set(referenced)) != len(referenced):
+            raise ExternalFailureError(
+                "调整候选存在重复任务编号，未保存草案。"
+            )
+        # 遗漏：整体重排必须覆盖全部未完成任务
+        if unfinished_ids - set(referenced):
+            raise ExternalFailureError(
+                "调整候选遗漏了部分未完成任务，未保存草案。"
+            )
         capacity, conflicts = _adjust_capacity(
             db, goal, date_overrides, today, budget_map
         )
@@ -422,7 +488,7 @@ def _revalidate_for_accept(db: Session, record: PlanProposal) -> None:
     """接受前用最新 DB 重新核对逐日容量。"""
     budget_rows = db.scalars(select(AvailabilityDay)).all()
     budget_map = {row.day_date: row.available_minutes for row in budget_rows}
-    occupancy = _occupancy_map(db)
+    occupancy, unknown = _occupancy_map(db)
     goal = db.get(Goal, record.goal_id)
     if goal is None or goal.status != "draft":
         raise ConflictError("INITIAL_PLAN_EXISTS", "目标状态已变化，请刷新。")
@@ -435,6 +501,13 @@ def _revalidate_for_accept(db: Session, record: PlanProposal) -> None:
     for day, load in day_load.items():
         if not server_now().date() <= day <= goal.deadline:
             raise ConflictError("DATE_OUT_OF_RANGE", "草案日期已过期或超出截止日，请重新生成。")
+        # 接受时该日仍有剩余量未知的任务，不能接受
+        if unknown.get(day):
+            raise ConflictError(
+                "WORKLOAD_UNKNOWN",
+                f"日期 {day} 存在剩余量未知的任务，请先澄清后再接受。",
+                {"date": str(day)},
+            )
         if load + occupancy.get(day, 0) > budget_map.get(day, 0):
             raise ConflictError(
                 "CAPACITY_CONFLICT",
@@ -625,26 +698,43 @@ def _adjust_capacity(
     today: date,
     budget_map: dict[date, int],
 ) -> tuple[dict, list[dict]]:
-    """按调整后的日期重算未完成任务的每日负载、冲突与总量（不改变数据）。"""
+    """按调整后的日期重算负载、冲突与总量（不改变数据）。
+
+    本目标待重排，占用先释放；其他目标的确定/未知占用都纳入核对，
+    显示的可用时间也扣除其他目标占用。remaining 为 None 不当 0。
+    """
     tasks = db.scalars(
         select(Task).where(
             Task.goal_id == goal.id, Task.execution_status != "done"
         )
     ).all()
+    # 其他目标的确定占用与未知占用（排除本目标）
+    other_occ, other_unknown = _occupancy_map(
+        db, exclude_goal_id=goal.id
+    )
 
     effective: dict[str, date | None] = {}
     day_load: dict[date, int] = defaultdict(int)
+    day_unknown: dict[date, list[str]] = defaultdict(list)
     total_required = 0
     for task in tasks:
         d = date_overrides.get(task.id, task.scheduled_date)
         effective[task.id] = d
-        remaining = task.remaining_minutes or 0
-        total_required += remaining
-        if d is not None:
-            day_load[d] += remaining
+        if task.remaining_minutes is None:
+            # 未知剩余量：不计入确定数字，单独标记，不能当 0
+            if d is not None:
+                day_unknown[d].append(task.id)
+        else:
+            total_required += task.remaining_minutes
+            if d is not None:
+                day_load[d] += task.remaining_minutes
 
     conflicts: list[dict] = []
-    for day, load in day_load.items():
+    all_days = (
+        set(day_load) | set(day_unknown)
+        | set(other_occ) | set(other_unknown)
+    )
+    for day in sorted(all_days):
         ids = [tid for tid, d in effective.items() if d == day]
         if day < today or day > goal.deadline:
             conflicts.append({
@@ -653,18 +743,37 @@ def _adjust_capacity(
                 "task_ids": ids,
                 "date": str(day),
             })
-        if load > budget_map.get(day, 0):
+        # 未知占用（本目标或其他目标）：无法核对容量，拦截
+        unknown_ids = list(day_unknown.get(day, [])) + list(
+            other_unknown.get(day, [])
+        )
+        if unknown_ids:
+            conflicts.append({
+                "code": "WORKLOAD_UNKNOWN",
+                "message": (
+                    f"日期 {day} 存在剩余量未知的任务，无法核对容量，"
+                    "请先澄清剩余分钟。"
+                ),
+                "task_ids": unknown_ids,
+                "date": str(day),
+            })
+        load = day_load.get(day, 0)
+        used = other_occ.get(day, 0)
+        if load + used > budget_map.get(day, 0):
             conflicts.append({
                 "code": "DAILY_CAPACITY_EXCEEDED",
                 "message": (
-                    f"日期 {day} 排期 {load} 分钟，超过预算 {budget_map.get(day, 0)} 分钟。"
+                    f"日期 {day} 排期 {load + used} 分钟，超过预算 "
+                    f"{budget_map.get(day, 0)} 分钟（含其他目标占用）。"
                 ),
                 "task_ids": ids,
                 "date": str(day),
             })
 
+    # 可用时间同样扣除其他目标的确定占用
     total_available = sum(
-        budget_map.get(d, 0) for d in budget_map if today <= d <= goal.deadline
+        max(0, budget_map.get(d, 0) - other_occ.get(d, 0))
+        for d in budget_map if today <= d <= goal.deadline
     )
     capacity = {
         "required_remaining_minutes": total_required,
@@ -721,6 +830,7 @@ def patch_proposal(
                 draft.estimated_minutes for draft in payload.initial_tasks
             ),
         )
+        occ_patch, unknown_patch = _occupancy_map(db)
         reassembled = _assemble_payload(
             candidate=candidate,
             goal=goal,
@@ -728,7 +838,8 @@ def patch_proposal(
             provider=record.payload.get("provider", "mock"),
             today=today,
             budget_map=budget_map,
-            occupancy=_occupancy_map(db),
+            occupancy=occ_patch,
+            unknown=unknown_patch,
         )
         new_payload = {
             **record.payload,

@@ -17,6 +17,7 @@ from app.db.models import (
     AppSettings,
     AvailabilityDay,
     ChangeRecord,
+    Experience,
     FeedbackRecord,
     Goal,
     IdempotencyRecord,
@@ -26,6 +27,7 @@ from app.db.models import (
     Task,
 )
 from app.schemas.workspace import ClearScope
+from app.services.experiences import experience_to_dict
 from app.services.feedback import _record_to_dict
 from app.services.messages import _message_to_dict
 from app.services.serializers import (
@@ -60,6 +62,7 @@ def export_workspace(db: Session) -> dict:
     proposal_rows = db.scalars(select(PlanProposal)).all()
     change_rows = db.scalars(select(ChangeRecord)).all()
     message_rows = db.scalars(select(Message)).all()
+    experience_rows = db.scalars(select(Experience)).all()
 
     return {
         "schema_version": "1.0.0",
@@ -75,6 +78,8 @@ def export_workspace(db: Session) -> dict:
             _change_to_dict(c) for c in change_rows if c.goal_id is not None
         ],
         "messages": [_message_to_dict(m) for m in message_rows],
+        # 经验独立导出，不含任何密钥；含停用项以便完整迁移
+        "experiences": [experience_to_dict(e) for e in experience_rows],
         "preferences": {
             "model_source": app_settings.model_source,
             "store_conversation_history": app_settings.store_conversation_history,
@@ -83,7 +88,10 @@ def export_workspace(db: Session) -> dict:
 
 
 def clear_conversations(db: Session) -> None:
-    """清除聊天：删 Message、清短时去重，不提升 revision。"""
+    """清除聊天：删 Message、清短时去重，不提升 revision。
+
+    经验独立于对话留存，scope=conversations 不删除 experiences。
+    """
     db.execute(delete(Message))
     request_guards._short_locks.clear()
     db.commit()
@@ -92,6 +100,8 @@ def clear_conversations(db: Session) -> None:
 def clear_all(db: Session) -> int:
     """清空全部业务数据，重置设置，返回新 revision（单调递增）。"""
     # 先删依赖方，满足 SQLite 外键约束
+    # Experience 引用 goal/task/feedback，最先删除
+    db.execute(delete(Experience))
     db.execute(delete(FeedbackRecord))
     db.execute(delete(Message))
     db.execute(delete(PlanProposal))

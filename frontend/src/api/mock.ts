@@ -12,6 +12,9 @@ import type {
   ClearInput,
   Dashboard,
   DayBudget,
+  Experience,
+  ExperienceCreate,
+  ExperiencePatch,
   FeedbackInput,
   FeedbackRecord,
   FeedbackSuggestion,
@@ -30,6 +33,7 @@ import type {
   ProposalGenerate,
   ProposalPatch,
   ProposalSummary,
+  ReflectionCard,
   RejectInput,
   SessionState,
   SettingsPatch,
@@ -58,6 +62,7 @@ export class MockBackend implements Backend {
   private feedbacks: FeedbackRecord[] = [];
   private messages: Message[] = [];
   private changes: ChangeRecord[] = [];
+  private experiences: Experience[] = [];
   private settings: WorkspaceSettings = {
     model_source: 'agentarts',
     custom_config_id: null,
@@ -231,6 +236,39 @@ export class MockBackend implements Backend {
         role: 'assistant',
         content: '收到,单元2 还剩 15 分钟,我先记下,稍后把剩余任务顺延,不会影响总进度。',
         created_at: '2026-11-17T10:00:00+08:00',
+      },
+    ];
+
+    this.experiences = [
+      {
+        id: 'exp-1',
+        goal_id: goalId,
+        task_id: 'task-1',
+        source: '任务反馈',
+        situation: '连续多天有固定复习时间、任务单一时',
+        fact: '复习单元1 在计划的 30 分钟内完成。',
+        reason_hypothesis: '固定时间段 + 一次只做一件事更容易进入状态。',
+        decision: '每天固定 30 分钟只推进一个单元。',
+        observation: '连续 3 天按此法均按时完成,效率稳定。',
+        observation_status: 'observed',
+        enabled: true,
+        created_at: '2026-11-16T21:10:00+08:00',
+        updated_at: '2026-11-17T10:00:00+08:00',
+      },
+      {
+        id: 'exp-2',
+        goal_id: goalId,
+        task_id: 'task-2',
+        source: '复盘对话',
+        situation: '当天时间被临时事务挤占时',
+        fact: '复习单元2 只完成了前一半,剩余 15 分钟。',
+        reason_hypothesis: '临时事务挤占,原时间估算偏紧。',
+        decision: '下次先做完必须完成的单元,再找时间补剩余。',
+        observation: '还没试过,等下次时间紧时验证。',
+        observation_status: 'pending',
+        enabled: true,
+        created_at: '2026-11-17T10:00:00+08:00',
+        updated_at: '2026-11-17T10:00:00+08:00',
       },
     ];
   }
@@ -742,6 +780,7 @@ export class MockBackend implements Backend {
     let clarification: string | null = null;
     let feedbackSuggestion: FeedbackSuggestion | null = null;
     let proposalId: string | null = null;
+    let reflectionCard: ReflectionCard | null = null;
     const availabilitySuggestion: DayBudget[] = [];
 
     const contextTask = input.task_id ? this.tasks.find((t) => t.id === input.task_id) : undefined;
@@ -759,6 +798,12 @@ export class MockBackend implements Backend {
           needs_clarification: false,
         };
         reply = `「${target.title}」记为已完成。确认后我会同步更新剩余进度。`;
+        reflectionCard = {
+          task_id: target.id,
+          fact: `「${target.title}」在计划时间内完成。`,
+          reason_hypothesis: '固定时间段 + 一次只做一件事更容易进入状态。',
+          decision: '继续保持每天固定时间、只推进一个单元。',
+        };
       } else {
         reply = '当前没有待推进的任务了,可以新建一个目标开始。';
       }
@@ -774,6 +819,14 @@ export class MockBackend implements Backend {
           needs_clarification: true,
         };
         reply = '我先记下这个变化,重新排一下剩余任务,生成一份调整方案给你预览。';
+        reflectionCard = {
+          task_id: target.id,
+          fact: `「${target.title}」被卡住或需要顺延。`,
+          reason_hypothesis: /没时间|推迟|改期|顺延|忙/.test(text)
+            ? '时间被临时事务挤占。'
+            : '任务比预期更花时间。',
+          decision: '下次预留缓冲时间,先做必须完成的单元。',
+        };
       } else {
         reply = '好的,我先看看整体进度。';
       }
@@ -808,6 +861,7 @@ export class MockBackend implements Backend {
       availability_suggestion: availabilitySuggestion,
       proposal_id: proposalId,
       history_stored: this.settings.store_conversation_history,
+      reflection_card: reflectionCard,
     });
   }
 
@@ -933,6 +987,74 @@ export class MockBackend implements Backend {
     });
   }
 
+  // ---- experiences（草案契约，Mock 实现） ----
+  // 经验是独立于计划修订号的数据域：创建/停用/删除不 bump revision，
+  // 避免与对话内「确认记录」的版本校验互相干扰；更正走 base_revision 乐观锁。
+
+  async listExperiences(goalId?: string | null): Promise<ApiEnvelope<Experience[]>> {
+    await this.latency();
+    this.requireAuth();
+    const list = goalId ? this.experiences.filter((e) => e.goal_id === goalId) : this.experiences;
+    return this.wrap(list.map((e) => ({ ...e })));
+  }
+
+  async getExperience(id: string): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    const exp = this.experiences.find((e) => e.id === id);
+    if (!exp) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    return this.wrap({ ...exp });
+  }
+
+  async createExperience(input: ExperienceCreate): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    const now = nowIso();
+    const exp: Experience = {
+      id: newId(),
+      goal_id: input.goal_id,
+      task_id: input.task_id,
+      source: input.source,
+      situation: input.situation,
+      fact: input.fact,
+      reason_hypothesis: input.reason_hypothesis,
+      decision: input.decision,
+      observation: input.observation ?? '',
+      observation_status: input.observation_status,
+      enabled: true,
+      created_at: now,
+      updated_at: now,
+    };
+    this.experiences.unshift(exp);
+    return this.wrap({ ...exp });
+  }
+
+  async patchExperience(id: string, input: ExperiencePatch): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    this.checkRevision(input.base_revision);
+    const exp = this.experiences.find((e) => e.id === id);
+    if (!exp) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    if (input.situation !== undefined) exp.situation = input.situation;
+    if (input.fact !== undefined) exp.fact = input.fact;
+    if (input.reason_hypothesis !== undefined) exp.reason_hypothesis = input.reason_hypothesis;
+    if (input.decision !== undefined) exp.decision = input.decision;
+    if (input.observation !== undefined) exp.observation = input.observation;
+    if (input.observation_status !== undefined) exp.observation_status = input.observation_status;
+    if (input.enabled !== undefined) exp.enabled = input.enabled;
+    exp.updated_at = nowIso();
+    return this.wrap({ ...exp });
+  }
+
+  async deleteExperience(id: string): Promise<ApiEnvelope<Ack>> {
+    await this.latency();
+    this.requireAuth();
+    const before = this.experiences.length;
+    this.experiences = this.experiences.filter((e) => e.id !== id);
+    if (this.experiences.length === before) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    return this.wrap({ ok: true, message: '经验已删除。' });
+  }
+
   // ---- workspace ----
 
   /** 与真实后端一致:导出结果没有 { data, meta } 信封。 */
@@ -950,6 +1072,7 @@ export class MockBackend implements Backend {
       proposals: this.proposals,
       changes: this.changes,
       messages: this.messages,
+      experiences: this.experiences,
       preferences: this.settings,
     };
   }
@@ -973,6 +1096,7 @@ export class MockBackend implements Backend {
     this.feedbacks = [];
     this.messages = [];
     this.changes = [];
+    this.experiences = [];
     this.revision = 0;
     return this.wrap({ ok: true, message: '工作区数据已清空。' });
   }

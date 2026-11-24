@@ -104,6 +104,16 @@ export function HomePage() {
             )}
           </section>
 
+          <section className={styles.section}>
+            <Link viewTransition to="/experiences" className={`${styles.expEntry} card pressable`}>
+              <div className={styles.expEntryBody}>
+                <span className={styles.expEntryTitle}>经验库</span>
+                <span className={styles.expEntryHint}>沉淀做事的体会，下次规划时参考</span>
+              </div>
+              <RightOutlined className={styles.chevron} />
+            </Link>
+          </section>
+
           {dash.pending_proposals.length > 0 && (
             <section className={styles.section}>
               <h2 className="section-title">待确认</h2>

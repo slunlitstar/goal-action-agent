@@ -1,0 +1,105 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.toolbar > :first-child {
+  flex: 1;
+}
+
+.newBtn {
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 15px;
+}
+
+.expCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.expHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sourceChip {
+  background: var(--lilac-soft);
+  color: #6b5b8e;
+}
+.observedChip {
+  background: var(--mint-soft);
+  color: var(--mint-deep);
+}
+.pendingChip {
+  background: var(--butter-soft);
+  color: #8a6b2e;
+}
+.offChip {
+  background: var(--surface-2);
+  color: var(--ink-faint);
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+
+.expFact {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-deep);
+}
+
+.expDecision {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.expMeta {
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.formMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+}
+
+.formBtns {
+  display: flex;
+  gap: 10px;
+}
+.saveBtn {
+  flex: 1;
+}
+.delBtn {
+  flex-shrink: 0;
+  color: var(--pink-deep);
+}

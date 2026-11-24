@@ -10,6 +10,9 @@ import type {
   ClearInput,
   Dashboard,
   DayBudget,
+  Experience,
+  ExperienceCreate,
+  ExperiencePatch,
   FeedbackInput,
   FeedbackRecord,
   Goal,
@@ -75,6 +78,12 @@ export interface Backend {
   // workspace
   exportWorkspace(): Promise<Record<string, unknown>>;
   clearWorkspaceData(input: ClearInput): Promise<ApiEnvelope<Ack>>;
+  // experiences（草案契约：路由与字段待后端定稿，当前仅 Mock 实现）
+  listExperiences(goalId?: string | null): Promise<ApiEnvelope<Experience[]>>;
+  getExperience(id: string): Promise<ApiEnvelope<Experience>>;
+  createExperience(input: ExperienceCreate): Promise<ApiEnvelope<Experience>>;
+  patchExperience(id: string, input: ExperiencePatch): Promise<ApiEnvelope<Experience>>;
+  deleteExperience(id: string): Promise<ApiEnvelope<Ack>>;
   // 供页面展示"模拟模式"标识
   get simulated(): boolean;
   get serverToday(): string;

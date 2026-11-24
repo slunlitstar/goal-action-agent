@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { App as AntApp, Select, Spin } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
-import { api, describeError, isRevisionConflict, type ChatTurn, type Goal, type Message, type Task } from '../api';
+import { api, describeError, isRevisionConflict, type ChatTurn, type Goal, type Message, type ReflectionCard, type Task } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
@@ -63,6 +63,9 @@ export function ChatPage() {
   const [lastTurn, setLastTurn] = useState<ChatTurn | null>(null);
   // 卡片绑定"生成时的目标 + 版本",切目标或数据变了就不能再拿它提交。
   const [turnAt, setTurnAt] = useState<{ goalId: string; revision: number } | null>(null);
+  // 复盘卡独立存放：feedback/availability 确认会清掉 lastTurn，但复盘卡不应被连带清掉。
+  const [reflection, setReflection] = useState<ReflectionCard | null>(null);
+  const [reflectionAt, setReflectionAt] = useState<{ goalId: string; revision: number } | null>(null);
   const seq = useRef(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -77,6 +80,8 @@ export function ChatPage() {
   useEffect(() => {
     setLastTurn(null);
     setTurnAt(null);
+    setReflection(null);
+    setReflectionAt(null);
     setSession([]);
   }, [goalId]);
 
@@ -93,8 +98,14 @@ export function ChatPage() {
     });
   }, [messages.data, historyOn]);
 
+  // 滚到整页底部，而不是把锚点对齐视口底部：底部有固定导航和悬浮输入框，
+  // 对齐视口底部会把动作卡片的按钮压在导航下面，点下去命中的是导航而不是按钮。
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const el = document.scrollingElement ?? document.documentElement;
+    const id = requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(id);
   }, [messages.data, session, lastTurn]);
 
   function pushLocal(role: LocalMessage['role'], content: string) {
@@ -140,6 +151,8 @@ export function ChatPage() {
       }
       setLastTurn(res.data);
       setTurnAt(at);
+      setReflection(res.data.reflection_card ?? null);
+      setReflectionAt(res.data.reflection_card ? at : null);
     } catch (e) {
       setText(t);
       message.error(describeError(e, '发送失败,请重试。'));
@@ -196,6 +209,50 @@ export function ChatPage() {
     setTurnAt(null);
   }
 
+  /** 复盘卡过期校验：独立于 lastTurn，绑定生成时的目标 + 版本。 */
+  function ensureReflectionFresh(): boolean {
+    if (!reflectionAt || !goalId) return true;
+    if (reflectionAt.goalId !== goalId) {
+      message.warning('这条复盘属于上一个目标，请重新生成。');
+      dismissReflection();
+      return false;
+    }
+    if (reflectionAt.revision !== revision) {
+      message.warning('数据已经更新，请重新核对这条复盘。');
+      dismissReflection();
+      return false;
+    }
+    return true;
+  }
+
+  function dismissReflection() {
+    setReflection(null);
+    setReflectionAt(null);
+  }
+
+  async function confirmReflection() {
+    if (!reflection || !ensureReflectionFresh()) return;
+    try {
+      await run(
+        api.createExperience({
+          goal_id: goalId,
+          task_id: reflection.task_id,
+          source: '复盘对话',
+          situation: '',
+          fact: reflection.fact,
+          reason_hypothesis: reflection.reason_hypothesis,
+          decision: reflection.decision,
+          observation_status: 'pending',
+        }),
+      );
+      message.success('已沉淀到经验库');
+      dismissReflection();
+      poke();
+    } catch (e) {
+      message.error(describeError(e, '保存失败,请重试。'));
+    }
+  }
+
   const goalList = goals.data ?? [];
   const contextGoal: Goal | undefined = goalList.find((g) => g.id === goalId);
   const history = messages.data ?? [];
@@ -205,8 +262,10 @@ export function ChatPage() {
   const hasSuggestions =
     !!lastTurn?.feedback_suggestion ||
     (lastTurn?.availability_suggestion?.length ?? 0) > 0 ||
-    !!lastTurn?.proposal_id;
-  const showEmpty = !messages.loading && history.length === 0 && session.length === 0 && !lastTurn;
+    !!lastTurn?.proposal_id ||
+    !!reflection;
+  const showEmpty =
+    !messages.loading && history.length === 0 && session.length === 0 && !lastTurn && !reflection;
 
   return (
     <div className={`screen ${styles.screen}`}>
@@ -304,6 +363,35 @@ export function ChatPage() {
                     确认记录
                   </button>
                   <button className="btn btn-ghost" onClick={dismiss}>
+                    先不管
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {reflection && (
+              <div className={styles.actionCard}>
+                <p className={styles.actionTitle}>沉淀一条经验</p>
+                <div className={styles.reflRow}>
+                  <span className={styles.reflLabel}>事实</span>
+                  <p className={styles.reflText}>{reflection.fact}</p>
+                </div>
+                {reflection.reason_hypothesis && (
+                  <div className={styles.reflRow}>
+                    <span className={styles.reflLabel}>可能原因</span>
+                    <p className={styles.reflText}>{reflection.reason_hypothesis}</p>
+                  </div>
+                )}
+                <div className={styles.reflRow}>
+                  <span className={styles.reflLabel}>下次</span>
+                  <p className={styles.reflText}>{reflection.decision}</p>
+                </div>
+                <p className={styles.actionHint}>确认后保存到经验库，之后可查看、更正或停用。</p>
+                <div className={styles.actionBtns}>
+                  <button className="btn btn-primary" onClick={confirmReflection}>
+                    沉淀到经验库
+                  </button>
+                  <button className="btn btn-ghost" onClick={dismissReflection}>
                     先不管
                   </button>
                 </div>

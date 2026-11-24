@@ -206,6 +206,8 @@ export interface ChatTurn {
   availability_suggestion: DayBudget[];
   proposal_id: string | null;
   history_stored: boolean;
+  /** 草案增补：对话内复盘建议卡，用于把「事实—原因—尝试」沉淀为经验。真实后端契约定稿前可能缺失。 */
+  reflection_card?: ReflectionCard | null;
 }
 
 export interface ChangeRecord {
@@ -338,4 +340,68 @@ export interface ModelTestResult {
   message: string;
   latency_ms: number;
   tested_at: string;
+}
+
+// ---- 经验与复盘（草案契约：字段待后端定稿，当前仅用于 Mock 界面） ----
+
+/** 观察状态：待观察=还没试过；已观察=已有后续结果。 */
+export type ObservationStatus = 'pending' | 'observed';
+
+/** 对话内复盘建议卡：已核实事实 + 待核实原因 + 用户决定的尝试，确认后保存为经验。 */
+export interface ReflectionCard {
+  task_id: string | null;
+  /** 已核实事实 */
+  fact: string;
+  /** 待核实原因（假设），可为空 */
+  reason_hypothesis: string | null;
+  /** 用户决定的改进尝试 */
+  decision: string;
+}
+
+export interface Experience {
+  id: string;
+  goal_id: string | null;
+  task_id: string | null;
+  /** 来源，如「任务反馈」「复盘对话」 */
+  source: string;
+  /** 适用情境 */
+  situation: string;
+  /** 已核实事实 */
+  fact: string;
+  /** 待核实原因（假设） */
+  reason_hypothesis: string | null;
+  /** 用户决定的改进尝试 */
+  decision: string;
+  /** 后续观察描述（待观察时说明「还没试过」） */
+  observation: string;
+  observation_status: ObservationStatus;
+  /** 停用 / 重新启用 */
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExperienceCreate {
+  goal_id: string | null;
+  task_id: string | null;
+  source: string;
+  situation: string;
+  fact: string;
+  reason_hypothesis: string | null;
+  decision: string;
+  /** 新经验默认待观察 */
+  observation_status: ObservationStatus;
+  /** 新增时可选：直接录入已观察到的结果 */
+  observation?: string;
+}
+
+export interface ExperiencePatch {
+  base_revision: number;
+  situation?: string;
+  fact?: string;
+  reason_hypothesis?: string | null;
+  decision?: string;
+  observation?: string;
+  observation_status?: ObservationStatus;
+  enabled?: boolean;
 }

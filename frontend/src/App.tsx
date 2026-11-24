@@ -8,6 +8,7 @@ import { GoalNewPage } from './pages/GoalNewPage';
 import { GoalDetailPage } from './pages/GoalDetailPage';
 import { ChatPage } from './pages/ChatPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ExperiencePage } from './pages/ExperiencePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /** 根布局:把会话/版本号上下文挂在 router 内部,useNavigate 才可用。 */
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
           { path: 'goals/new', element: <GoalNewPage /> },
           { path: 'goals/:id', element: <GoalDetailPage /> },
           { path: 'chat', element: <ChatPage /> },
+          { path: 'experiences', element: <ExperiencePage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

@@ -10,6 +10,9 @@ import type {
   ClearInput,
   Dashboard,
   DayBudget,
+  Experience,
+  ExperienceCreate,
+  ExperiencePatch,
   FeedbackInput,
   FeedbackRecord,
   Goal,
@@ -252,6 +255,17 @@ export class HttpBackend implements Backend {
     const { scope, ...body } = input;
     return this.del<Ack>(`/workspace/data?scope=${encodeURIComponent(scope)}`, body);
   }
+
+  // experiences（草案路由：与后端契约定稿后可能调整路径与字段）
+  async listExperiences(goalId?: string | null) {
+    const q = goalId ? `?goal_id=${encodeURIComponent(goalId)}` : '';
+    const res = await this.get<{ experiences: Experience[] }>(`/experiences${q}`);
+    return { ...res, data: res.data.experiences };
+  }
+  getExperience(id: string) { return this.get<Experience>(`/experiences/${id}`); }
+  createExperience(input: ExperienceCreate) { return this.post<Experience>('/experiences', input); }
+  patchExperience(id: string, input: ExperiencePatch) { return this.patch<Experience>(`/experiences/${id}`, input); }
+  deleteExperience(id: string) { return this.del<Ack>(`/experiences/${id}`); }
 }
 
 // 让 Meta 类型在打包时保持引用,避免 tree-shaking 误删(显式导出供测试用)。

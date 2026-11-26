@@ -1,5 +1,6 @@
 import type {
   AcceptInput,
+  Ack,
   ApiEnvelope,
   AvailabilityPatch,
   CalendarData,
@@ -8,8 +9,12 @@ import type {
   ChangeRecord,
   ChatInput,
   ChatTurn,
+  ClearInput,
   Dashboard,
   DayBudget,
+  Experience,
+  ExperienceCreate,
+  ExperiencePatch,
   FeedbackInput,
   FeedbackRecord,
   FeedbackSuggestion,
@@ -28,6 +33,7 @@ import type {
   ProposalGenerate,
   ProposalPatch,
   ProposalSummary,
+  ReflectionCard,
   RejectInput,
   SessionState,
   SettingsPatch,
@@ -56,6 +62,7 @@ export class MockBackend implements Backend {
   private feedbacks: FeedbackRecord[] = [];
   private messages: Message[] = [];
   private changes: ChangeRecord[] = [];
+  private experiences: Experience[] = [];
   private settings: WorkspaceSettings = {
     model_source: 'agentarts',
     custom_config_id: null,
@@ -231,6 +238,39 @@ export class MockBackend implements Backend {
         created_at: '2026-11-17T10:00:00+08:00',
       },
     ];
+
+    this.experiences = [
+      {
+        id: 'exp-1',
+        goal_id: goalId,
+        task_id: 'task-1',
+        source: '任务反馈',
+        situation: '连续多天有固定复习时间、任务单一时',
+        fact: '复习单元1 在计划的 30 分钟内完成。',
+        reason_hypothesis: '固定时间段 + 一次只做一件事更容易进入状态。',
+        decision: '每天固定 30 分钟只推进一个单元。',
+        observation: '连续 3 天按此法均按时完成,效率稳定。',
+        observation_status: 'observed',
+        enabled: true,
+        created_at: '2026-11-16T21:10:00+08:00',
+        updated_at: '2026-11-17T10:00:00+08:00',
+      },
+      {
+        id: 'exp-2',
+        goal_id: goalId,
+        task_id: 'task-2',
+        source: '复盘对话',
+        situation: '当天时间被临时事务挤占时',
+        fact: '复习单元2 只完成了前一半,剩余 15 分钟。',
+        reason_hypothesis: '临时事务挤占,原时间估算偏紧。',
+        decision: '下次先做完必须完成的单元,再找时间补剩余。',
+        observation: '还没试过,等下次时间紧时验证。',
+        observation_status: 'pending',
+        enabled: true,
+        created_at: '2026-11-17T10:00:00+08:00',
+        updated_at: '2026-11-17T10:00:00+08:00',
+      },
+    ];
   }
 
   private change(goalId: string, action: ChangeAction, summary: string, revision: number, createdAt: string): ChangeRecord {
@@ -275,10 +315,10 @@ export class MockBackend implements Backend {
     return this.wrap({ authenticated: true, authentication_required: true });
   }
 
-  async deleteSession(): Promise<ApiEnvelope<SessionState>> {
+  async deleteSession(): Promise<ApiEnvelope<Ack>> {
     await this.latency();
     this.authenticated = false;
-    return this.wrap({ authenticated: false, authentication_required: true });
+    return this.wrap({ ok: true, message: '已退出解锁。' });
   }
 
   async getHealth(): Promise<ApiEnvelope<Health>> {
@@ -361,7 +401,7 @@ export class MockBackend implements Backend {
     return this.wrap(data);
   }
 
-  async patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<Goal>> {
+  async patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<GoalDetail>> {
     await this.latency();
     this.requireAuth();
     this.checkRevision(input.base_revision);
@@ -373,7 +413,12 @@ export class MockBackend implements Backend {
     goal.updated_at = nowIso();
     this.changes.unshift(this.nowChange(goalId, 'goal_edited', '目标信息已更新。', this.revision + 1));
     this.bump();
-    return this.wrap(goal);
+    return this.wrap({
+      goal,
+      tasks: this.tasks.filter((t) => t.goal_id === goalId),
+      availability: this.availability.map((d) => ({ ...d })),
+      pending_proposals: this.pendingProposals(goalId),
+    });
   }
 
   async patchAvailability(input: AvailabilityPatch): Promise<ApiEnvelope<DayBudget[]>> {
@@ -450,35 +495,51 @@ export class MockBackend implements Backend {
       this.fail(422, 'NO_AVAILABILITY', '没有可用的时间预算,请先填写每日可用时间。');
     }
     const total = days.reduce((s, d) => s + d.available_minutes, 0);
-    const count = Math.max(3, Math.min(12, Math.ceil(total / 45)));
-    const names = this.initialTaskNames(goal.title, count);
-    const unitMinutes = Math.max(15, Math.min(60, Math.floor(total / count / 5) * 5));
 
+    // 按天切块:每天 45 分钟左右的块,块内时长正好吃满当天预算,
+    // 这样排期一定放得下,不会出现"总量够但拼不进去"的假冲突。
+    const chunks: { date: string; minutes: number }[] = [];
+    for (const d of days.slice(0, 12)) {
+      if (d.available_minutes <= 0) continue;
+      const parts = Math.max(1, Math.round(d.available_minutes / 45));
+      const each = Math.floor(d.available_minutes / parts);
+      for (let i = 0; i < parts; i += 1) {
+        chunks.push({
+          date: d.date,
+          minutes: i === parts - 1 ? d.available_minutes - each * (parts - 1) : each,
+        });
+      }
+    }
+    if (chunks.length === 0) {
+      this.fail(422, 'NO_AVAILABILITY', '可用时间都是 0,先填一个每天能用的时长。');
+    }
+
+    const names = this.initialTaskNames(goal.title, chunks.length);
     const drafts: Task[] = names.map((title, i) => ({
       id: `draft-${i}-${newId().slice(0, 8)}`,
       goal_id: goal.id,
       title,
-      estimated_minutes: unitMinutes,
-      remaining_minutes: unitMinutes,
+      estimated_minutes: chunks[i].minutes,
+      remaining_minutes: chunks[i].minutes,
       execution_status: 'todo' as const,
-      scheduled_date: null,
+      scheduled_date: chunks[i].date,
       required: true,
       notes: '',
     }));
 
-    const { scheduled, conflicts } = this.schedule(drafts, days);
-    const changes: TaskChange[] = scheduled.map((after) => ({
+    const changes: TaskChange[] = drafts.map((after) => ({
       operation: 'create' as const,
       task_id: after.id,
       before: null,
       after,
       reason: '按每日可用时间拆分并排期。',
     }));
+    const requiredMinutes = drafts.reduce((s, t) => s + t.estimated_minutes, 0);
     const capacity = {
-      required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
+      required_remaining_minutes: requiredMinutes,
       available_minutes: total,
-      deficit_minutes: 0,
-      conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
+      deficit_minutes: Math.max(0, requiredMinutes - total),
+      conflicts: [],
     };
 
     return {
@@ -487,10 +548,10 @@ export class MockBackend implements Backend {
       kind: 'initial',
       status: 'pending',
       base_revision: baseRevision,
-      summary: `计划把「${goal.title}」拆成 ${scheduled.length} 个任务,合计约 ${capacity.required_remaining_minutes} 分钟,在 ${goal.deadline} 前完成。`,
-      can_accept: conflicts.length === 0,
-      outcome: conflicts.length === 0 ? 'feasible' : 'infeasible',
-      reasons: conflicts.length ? conflicts : ['每日任务均在预算内,可按时完成。'],
+      summary: `计划把「${goal.title}」拆成 ${drafts.length} 个任务,合计约 ${requiredMinutes} 分钟,在 ${goal.deadline} 前完成。`,
+      can_accept: true,
+      outcome: 'feasible',
+      reasons: ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'],
       changes,
       capacity,
       provider: 'mock',
@@ -596,15 +657,19 @@ export class MockBackend implements Backend {
       }));
       const { scheduled, conflicts } = this.schedule(drafts, days);
       p.changes = scheduled.map((after) => ({ operation: 'create' as const, task_id: after.id, before: null, after, reason: '按修改后的任务拆分。' }));
+      const required = scheduled.reduce((s, t) => s + t.remaining_minutes, 0);
+      const available = days.reduce((s, d) => s + d.available_minutes, 0);
       p.capacity = {
-        required_remaining_minutes: scheduled.reduce((s, t) => s + t.remaining_minutes, 0),
-        available_minutes: days.reduce((s, d) => s + d.available_minutes, 0),
-        deficit_minutes: 0,
+        required_remaining_minutes: required,
+        available_minutes: available,
+        deficit_minutes: Math.max(0, required - available),
         conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
       };
       p.can_accept = conflicts.length === 0;
       p.outcome = conflicts.length === 0 ? 'feasible' : 'infeasible';
-      p.reasons = conflicts.length ? conflicts : ['每日任务均在预算内。'];
+      p.reasons = conflicts.length ? conflicts : ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'];
+      const goal = this.goals.find((g) => g.id === p.goal_id);
+      p.summary = `计划把「${goal?.title ?? '目标'}」拆成 ${scheduled.length} 个任务,合计约 ${required} 分钟,在 ${goal?.deadline ?? ''} 前完成。`;
     }
     return this.wrap(p);
   }
@@ -689,10 +754,13 @@ export class MockBackend implements Backend {
 
   // ---- chat ----
 
-  async listMessages(goalId: string): Promise<ApiEnvelope<Message[]>> {
+  async listMessages(goalId: string): Promise<ApiEnvelope<Message[]> & { store_conversation_history: boolean }> {
     await this.latency();
     this.requireAuth();
-    return this.wrap(this.messages.filter((m) => m.goal_id === goalId));
+    return {
+      ...this.wrap(this.messages.filter((m) => m.goal_id === goalId)),
+      store_conversation_history: this.settings.store_conversation_history,
+    };
   }
 
   async sendMessage(input: ChatInput): Promise<ApiEnvelope<ChatTurn>> {
@@ -712,6 +780,7 @@ export class MockBackend implements Backend {
     let clarification: string | null = null;
     let feedbackSuggestion: FeedbackSuggestion | null = null;
     let proposalId: string | null = null;
+    let reflectionCard: ReflectionCard | null = null;
     const availabilitySuggestion: DayBudget[] = [];
 
     const contextTask = input.task_id ? this.tasks.find((t) => t.id === input.task_id) : undefined;
@@ -729,6 +798,12 @@ export class MockBackend implements Backend {
           needs_clarification: false,
         };
         reply = `「${target.title}」记为已完成。确认后我会同步更新剩余进度。`;
+        reflectionCard = {
+          task_id: target.id,
+          fact: `「${target.title}」在计划时间内完成。`,
+          reason_hypothesis: '固定时间段 + 一次只做一件事更容易进入状态。',
+          decision: '继续保持每天固定时间、只推进一个单元。',
+        };
       } else {
         reply = '当前没有待推进的任务了,可以新建一个目标开始。';
       }
@@ -744,6 +819,14 @@ export class MockBackend implements Backend {
           needs_clarification: true,
         };
         reply = '我先记下这个变化,重新排一下剩余任务,生成一份调整方案给你预览。';
+        reflectionCard = {
+          task_id: target.id,
+          fact: `「${target.title}」被卡住或需要顺延。`,
+          reason_hypothesis: /没时间|推迟|改期|顺延|忙/.test(text)
+            ? '时间被临时事务挤占。'
+            : '任务比预期更花时间。',
+          decision: '下次预留缓冲时间,先做必须完成的单元。',
+        };
       } else {
         reply = '好的,我先看看整体进度。';
       }
@@ -751,6 +834,14 @@ export class MockBackend implements Backend {
       this.proposals.unshift(adjust);
       proposalId = adjust.id;
       clarification = adjust.can_accept ? '调整方案已生成,可在目标页预览并确认。' : '调整后时间仍不够,建议增加可用时间或缩小范围。';
+    } else if (/只有|没空|腾不出|加班|可用时间/.test(text)) {
+      // 只给建议,不落库:用户确认前不能改正式预算
+      const todayStr = this.today();
+      availabilitySuggestion.push(
+        { date: addDays(todayStr, 1), available_minutes: 30 },
+        { date: addDays(todayStr, 2), available_minutes: 0 },
+      );
+      reply = '听起来这两天的可用时间变了。我按「明天 30 分钟、后天 0 分钟」记了两个候选,确认后我再保存。';
     } else if (/今天|时间|预算|能.*吗|来得及/.test(text)) {
       const open = this.tasks.filter((t) => t.goal_id === goalId && t.execution_status !== 'done');
       const remaining = open.reduce((s, t) => s + t.remaining_minutes, 0);
@@ -770,6 +861,7 @@ export class MockBackend implements Backend {
       availability_suggestion: availabilitySuggestion,
       proposal_id: proposalId,
       history_stored: this.settings.store_conversation_history,
+      reflection_card: reflectionCard,
     });
   }
 
@@ -869,12 +961,12 @@ export class MockBackend implements Backend {
     return this.wrap({ ...cfg });
   }
 
-  async deleteModelConfig(configId: string): Promise<ApiEnvelope<null>> {
+  async deleteModelConfig(configId: string): Promise<ApiEnvelope<WorkspaceSettings>> {
     await this.latency();
     this.requireAuth();
     this.modelConfigs = this.modelConfigs.filter((c) => c.id !== configId);
     if (this.settings.custom_config_id === configId) this.settings.custom_config_id = null;
-    return this.wrap(null);
+    return this.wrap(this.settings);
   }
 
   async testModelConfig(configId: string): Promise<ApiEnvelope<ModelTestResult>> {
@@ -887,32 +979,116 @@ export class MockBackend implements Backend {
     cfg.last_tested_at = nowIso();
     cfg.last_test_error = ok ? null : 'base_url 不是合法的 http(s) 地址。';
     return this.wrap({
-      ok,
+      config_id: cfg.id,
+      status: ok ? 'passed' : 'failed',
       message: ok ? '连接成功,模型可用。' : '连接失败:请检查 base_url 与 model。',
+      latency_ms: 120,
+      tested_at: cfg.last_tested_at,
     });
+  }
+
+  // ---- experiences（草案契约，Mock 实现） ----
+  // 经验是独立于计划修订号的数据域：创建/停用/删除不 bump revision，
+  // 避免与对话内「确认记录」的版本校验互相干扰；更正走 base_revision 乐观锁。
+
+  async listExperiences(goalId?: string | null): Promise<ApiEnvelope<Experience[]>> {
+    await this.latency();
+    this.requireAuth();
+    const list = goalId ? this.experiences.filter((e) => e.goal_id === goalId) : this.experiences;
+    return this.wrap(list.map((e) => ({ ...e })));
+  }
+
+  async getExperience(id: string): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    const exp = this.experiences.find((e) => e.id === id);
+    if (!exp) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    return this.wrap({ ...exp });
+  }
+
+  async createExperience(input: ExperienceCreate): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    const now = nowIso();
+    const exp: Experience = {
+      id: newId(),
+      goal_id: input.goal_id,
+      task_id: input.task_id,
+      source: input.source,
+      situation: input.situation,
+      fact: input.fact,
+      reason_hypothesis: input.reason_hypothesis,
+      decision: input.decision,
+      observation: input.observation ?? '',
+      observation_status: input.observation_status,
+      enabled: true,
+      created_at: now,
+      updated_at: now,
+    };
+    this.experiences.unshift(exp);
+    return this.wrap({ ...exp });
+  }
+
+  async patchExperience(id: string, input: ExperiencePatch): Promise<ApiEnvelope<Experience>> {
+    await this.latency();
+    this.requireAuth();
+    this.checkRevision(input.base_revision);
+    const exp = this.experiences.find((e) => e.id === id);
+    if (!exp) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    if (input.situation !== undefined) exp.situation = input.situation;
+    if (input.fact !== undefined) exp.fact = input.fact;
+    if (input.reason_hypothesis !== undefined) exp.reason_hypothesis = input.reason_hypothesis;
+    if (input.decision !== undefined) exp.decision = input.decision;
+    if (input.observation !== undefined) exp.observation = input.observation;
+    if (input.observation_status !== undefined) exp.observation_status = input.observation_status;
+    if (input.enabled !== undefined) exp.enabled = input.enabled;
+    exp.updated_at = nowIso();
+    return this.wrap({ ...exp });
+  }
+
+  async deleteExperience(id: string): Promise<ApiEnvelope<Ack>> {
+    await this.latency();
+    this.requireAuth();
+    const before = this.experiences.length;
+    this.experiences = this.experiences.filter((e) => e.id !== id);
+    if (this.experiences.length === before) this.fail(404, 'EXPERIENCE_NOT_FOUND', '经验不存在。');
+    return this.wrap({ ok: true, message: '经验已删除。' });
   }
 
   // ---- workspace ----
 
-  async exportWorkspace(): Promise<ApiEnvelope<Record<string, unknown>>> {
+  /** 与真实后端一致:导出结果没有 { data, meta } 信封。 */
+  async exportWorkspace(): Promise<Record<string, unknown>> {
     await this.latency();
     this.requireAuth();
-    return this.wrap({
+    return {
+      schema_version: '1.0.0',
+      exported_at: nowIso(),
+      timezone: 'Asia/Shanghai',
       goals: this.goals,
       tasks: this.tasks,
       availability: this.availability,
+      feedback: this.feedbacks,
       proposals: this.proposals,
-      feedbacks: this.feedbacks,
       changes: this.changes,
-      settings: this.settings,
-      model_configs: this.modelConfigs,
-      revision: this.revision,
-    });
+      messages: this.messages,
+      experiences: this.experiences,
+      preferences: this.settings,
+    };
   }
 
-  async clearWorkspaceData(): Promise<ApiEnvelope<null>> {
+  async clearWorkspaceData(input: ClearInput): Promise<ApiEnvelope<Ack>> {
     await this.latency();
     this.requireAuth();
+    this.checkRevision(input.base_revision);
+    if (input.confirm_text.trim() !== '清除') {
+      this.fail(422, 'CONFIRM_TEXT_MISMATCH', '确认文字不匹配,请输入“清除”。');
+    }
+    if (input.scope === 'conversations') {
+      this.messages = [];
+      this.bump();
+      return this.wrap({ ok: true, message: '聊天记录已清空，目标与任务保留。' });
+    }
     this.goals = [];
     this.tasks = [];
     this.availability = [];
@@ -920,8 +1096,9 @@ export class MockBackend implements Backend {
     this.feedbacks = [];
     this.messages = [];
     this.changes = [];
+    this.experiences = [];
     this.revision = 0;
-    return this.wrap(null);
+    return this.wrap({ ok: true, message: '工作区数据已清空。' });
   }
 }
 

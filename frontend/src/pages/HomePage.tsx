@@ -60,7 +60,7 @@ export function HomePage() {
               <div className={styles.heroText}>
                 <span className={styles.heroKicker}>还没有目标</span>
                 <h2 className={styles.heroTitle}>定一个小目标</h2>
-                <p className={styles.heroMeta}>告诉我你想完成什么,我帮你拆成每天一颗小糖果。</p>
+                <p className={styles.heroMeta}>告诉我你想完成什么,我帮你拆成每天一颗药丸。</p>
                 <Link viewTransition to="/goals/new" className={`btn btn-primary ${styles.heroBtn}`}>
                   <PlusOutlined /> 创建目标
                 </Link>
@@ -102,6 +102,16 @@ export function HomePage() {
                 ))}
               </div>
             )}
+          </section>
+
+          <section className={styles.section}>
+            <Link viewTransition to="/experiences" className={`${styles.expEntry} card pressable`}>
+              <div className={styles.expEntryBody}>
+                <span className={styles.expEntryTitle}>经验库</span>
+                <span className={styles.expEntryHint}>沉淀做事的体会，下次规划时参考</span>
+              </div>
+              <RightOutlined className={styles.chevron} />
+            </Link>
           </section>
 
           {dash.pending_proposals.length > 0 && (

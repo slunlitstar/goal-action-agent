@@ -43,8 +43,9 @@
   gap: 1px;
   padding: 7px 0 6px;
   border-radius: var(--radius-pill);
-  color: rgba(243, 240, 231, 0.56);
-  font-size: 11.5px;
+  color: rgba(243, 240, 231, 0.62);
+  font-size: 12px;
+  letter-spacing: 0.02em;
   /* 文字颜色的明暗跟着滑块走，晚一点变深更像被药丸盖住 */
   transition: color 200ms ease;
 }

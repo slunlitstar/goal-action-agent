@@ -1,6 +1,8 @@
 import '@fontsource/baloo-2/400.css';
 import '@fontsource/baloo-2/600.css';
 import '@fontsource/baloo-2/700.css';
+import 'lxgw-wenkai-webfont/lxgwwenkai-regular.css';
+import 'lxgw-wenkai-webfont/lxgwwenkai-bold.css';
 import './styles/global.css';
 
 import { StrictMode } from 'react';

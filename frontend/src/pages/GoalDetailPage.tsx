@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { App as AntApp, Modal, Spin } from 'antd';
-import { ArrowLeftOutlined, CalendarOutlined, EditOutlined, RetweetOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  CalendarOutlined,
+  EditOutlined,
+  MessageOutlined,
+  RetweetOutlined,
+} from '@ant-design/icons';
 import {
   api,
-  isApiError,
+  describeError,
   minutesLabel,
   monthDay,
   weekdayLabel,
@@ -21,7 +27,7 @@ import { EmptyIllustration } from '../components/Illustrations';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { AvailabilityEditor } from '../components/AvailabilityEditor';
 import { ProposalPreview } from '../components/ProposalPreview';
-import { WeekCalendar } from '../components/WeekCalendar';
+import { CalendarPanel } from '../components/CalendarPanel';
 import styles from './GoalDetailPage.module.css';
 
 const ACTION_LABEL: Record<ChangeAction, string> = {
@@ -51,6 +57,7 @@ export function GoalDetailPage() {
 
   const [tab, setTab] = useState<'tasks' | 'calendar' | 'changes'>('tasks');
   const [feedbackTask, setFeedbackTask] = useState<Task | null>(null);
+  const [adjustPrompt, setAdjustPrompt] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [preview, setPreview] = useState<PlanProposal | null>(null);
@@ -83,7 +90,7 @@ export function GoalDetailPage() {
       setEditOpen(false);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setEditBusy(false);
     }
@@ -95,7 +102,7 @@ export function GoalDetailPage() {
       const res = await run(api.generateProposal(goal.id, { base_revision: revision, kind }));
       setPreview(res.data);
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '生成失败,请重试。');
+      message.error(describeError(e, '生成失败,请重试。'));
     }
   }
 
@@ -104,7 +111,7 @@ export function GoalDetailPage() {
       const res = await run(api.getProposal(summaryId));
       setPreview(res.data);
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '加载草案失败。');
+      message.error(describeError(e, '加载草案失败。'));
     }
   }
 
@@ -117,7 +124,7 @@ export function GoalDetailPage() {
       setPreview(null);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '确认失败,请重试。');
+      message.error(describeError(e, '确认失败,请重试。'));
     } finally {
       setPreviewBusy(false);
     }
@@ -131,7 +138,7 @@ export function GoalDetailPage() {
       setPreview(null);
       poke();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '操作失败。');
+      message.error(describeError(e, '操作失败。'));
     } finally {
       setPreviewBusy(false);
     }
@@ -227,6 +234,25 @@ export function GoalDetailPage() {
 
       {tab === 'tasks' && (
         <div className={styles.tabBody}>
+          {adjustPrompt && (
+            <div className={styles.adjustPrompt}>
+              <p className={styles.adjustPromptText}>这次没做完，剩余任务可能要顺延。</p>
+              <div className={styles.adjustPromptRow}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setAdjustPrompt(false);
+                    generateProposal('adjust');
+                  }}
+                >
+                  生成调整方案
+                </button>
+                <button className="btn btn-ghost" onClick={() => setAdjustPrompt(false)}>
+                  先不用
+                </button>
+              </div>
+            </div>
+          )}
           <div className={styles.taskActions}>
             {isDraft ? (
               <button className="btn btn-primary btn-block" onClick={() => generateProposal('initial')}>
@@ -249,20 +275,30 @@ export function GoalDetailPage() {
           ) : (
             <div className="list-gap">
               {sortedTasks.map((t) => (
-                <button key={t.id} className={`${styles.task} card pressable`} onClick={() => setFeedbackTask(t)}>
-                  <StatusChip status={t.execution_status} />
-                  <div className={styles.taskBody}>
-                    <span className={styles.taskTitle}>{t.title}</span>
-                    <span className={styles.taskMeta}>
-                      {t.scheduled_date
-                        ? `${monthDay(t.scheduled_date)} · ${weekdayLabel(t.scheduled_date)}`
-                        : '未排期'}
-                      {t.execution_status !== 'done'
-                        ? ` · 剩 ${minutesLabel(t.remaining_minutes)}`
-                        : ` · ${minutesLabel(t.estimated_minutes)}`}
-                    </span>
-                  </div>
-                </button>
+                <div key={t.id} className={`${styles.task} card`}>
+                  <button className={styles.taskMain} onClick={() => setFeedbackTask(t)}>
+                    <StatusChip status={t.execution_status} />
+                    <div className={styles.taskBody}>
+                      <span className={styles.taskTitle}>{t.title}</span>
+                      <span className={styles.taskMeta}>
+                        {t.scheduled_date
+                          ? `${monthDay(t.scheduled_date)} · ${weekdayLabel(t.scheduled_date)}`
+                          : '未排期'}
+                        {t.execution_status !== 'done'
+                          ? ` · 剩 ${minutesLabel(t.remaining_minutes)}`
+                          : ` · ${minutesLabel(t.estimated_minutes)}`}
+                      </span>
+                    </div>
+                  </button>
+                  <Link
+                    viewTransition
+                    to={`/chat?goal_id=${goal.id}&task_id=${t.id}`}
+                    className={styles.taskChat}
+                    aria-label={`聊聊「${t.title}」`}
+                  >
+                    <MessageOutlined />
+                  </Link>
+                </div>
               ))}
             </div>
           )}
@@ -274,7 +310,7 @@ export function GoalDetailPage() {
           <button className="btn btn-ghost btn-block" onClick={() => setAvailOpen(true)}>
             <CalendarOutlined /> 编辑每日可用时间
           </button>
-          <WeekCalendar goalId={goal.id} today={today} />
+          <CalendarPanel goalId={goal.id} today={today} />
         </div>
       )}
 
@@ -313,7 +349,11 @@ export function GoalDetailPage() {
         task={feedbackTask}
         open={feedbackTask != null}
         onClose={() => setFeedbackTask(null)}
-        onSaved={poke}
+        onSaved={(status) => {
+          poke();
+          // 没做完/受阻时顺手给一条生成调整方案的入口，形成「反馈 → 调整」的闭环
+          setAdjustPrompt(status === 'partial' || status === 'blocked');
+        }}
       />
 
       <AvailabilityEditor
@@ -357,6 +397,7 @@ export function GoalDetailPage() {
               busy={previewBusy}
               onAccept={acceptPreview}
               onReject={rejectPreview}
+              onEdited={setPreview}
             />
           </div>
         </div>

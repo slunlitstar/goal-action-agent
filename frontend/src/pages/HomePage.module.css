@@ -48,7 +48,10 @@
 }
 
 .heroLink {
-  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
   color: var(--pink-deep);
   font-weight: 600;
   font-size: 14px;
@@ -63,6 +66,35 @@
 
 .section {
   margin-top: 24px;
+}
+
+.expEntry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+}
+
+.expEntryBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.expEntryTitle {
+  font-weight: 600;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+
+.expEntryHint {
+  font-size: 12.5px;
+  color: var(--ink-soft);
 }
 
 .sectionHead {
@@ -107,6 +139,7 @@
 .taskMeta {
   font-size: 12.5px;
   color: var(--ink-soft);
+  word-break: keep-all;
 }
 
 .chevron {

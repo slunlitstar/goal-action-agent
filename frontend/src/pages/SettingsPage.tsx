@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { App as AntApp, Modal, Spin, Switch } from 'antd';
+import { App as AntApp, Input, Modal, Spin, Switch } from 'antd';
 import { PlusOutlined, DownloadOutlined, DeleteOutlined, LogoutOutlined } from '@ant-design/icons';
-import { api, isApiError, type ModelConfig, type ModelTestStatus } from '../api';
+import { api, describeError, isApiError, type ModelConfig, type ModelTestStatus } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
@@ -13,7 +13,7 @@ const TEST_LABEL: Record<ModelTestStatus, string> = { never: '未测试', passed
 
 export function SettingsPage() {
   const navigate = useNavigate();
-  const { run, refreshSession, poke } = useApp();
+  const { run, revision, refreshSession, poke } = useApp();
   const { message, modal } = AntApp.useApp();
 
   const settings = useResource(() => api.getSettings(), []);
@@ -56,7 +56,7 @@ export function SettingsPage() {
       setConfigOpen(false);
       configs.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setCfgBusy(false);
     }
@@ -65,10 +65,10 @@ export function SettingsPage() {
   async function testConfig(c: ModelConfig) {
     try {
       const res = await run(api.testModelConfig(c.id));
-      res.data.ok ? message.success(res.data.message) : message.warning(res.data.message);
+      res.data.status === 'passed' ? message.success(res.data.message) : message.warning(res.data.message);
       configs.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '测试失败。');
+      message.error(describeError(e, '测试失败。'));
     }
   }
 
@@ -80,19 +80,63 @@ export function SettingsPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        await run(api.deleteModelConfig(c.id));
-        message.success('已删除');
+        // 删除接口返回的是 Settings:用来确认当前服务是否还指向被删的配置。
+        const res = await run(api.deleteModelConfig(c.id));
+        if (res.data.model_source === 'custom' && !res.data.custom_config_id) {
+          await run(api.patchSettings({ model_source: 'agentarts', custom_config_id: null }));
+          message.warning('已删除，并切回默认服务。');
+        } else {
+          message.success('已删除');
+        }
         configs.reload();
+        settings.reload();
       },
     });
   }
 
   async function setModelSource(v: string | number) {
+    const next = v as 'agentarts' | 'custom';
+    if (next === 'agentarts') {
+      try {
+        await run(api.patchSettings({ model_source: 'agentarts', custom_config_id: null }));
+        settings.reload();
+      } catch (e) {
+        message.error(describeError(e, '保存失败。'));
+      }
+      return;
+    }
+
+    // 切到自定义:必须已有测试通过的配置,并明确告知数据会发往外部服务。
+    const list = configs.data ?? [];
+    const usable = list.find((c) => c.last_test_status === 'passed') ?? null;
+    if (!usable) {
+      message.warning(list.length > 0 ? '请先测试通过一个自定义模型,再切换。' : '请先添加一个自定义模型配置。');
+      return;
+    }
+
+    const confirmed = await new Promise<boolean>((resolve) => {
+      modal.confirm({
+        title: '切换到自定义服务',
+        content: '目标、任务和聊天内容会发送到你配置的外部模型服务，由该服务生成计划。确定切换吗？',
+        okText: '继续切换',
+        cancelText: '取消',
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed) return;
+
     try {
-      await run(api.patchSettings({ model_source: v as 'agentarts' | 'custom' }));
+      await run(
+        api.patchSettings({
+          model_source: 'custom',
+          custom_config_id: usable.id,
+          confirm_external_processing: true,
+        }),
+      );
       settings.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败。');
+      message.error(describeError(e, '保存失败。'));
     }
   }
 
@@ -101,36 +145,57 @@ export function SettingsPage() {
       await run(api.patchSettings({ store_conversation_history: v }));
       settings.reload();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败。');
+      message.error(describeError(e, '保存失败。'));
     }
   }
 
   async function exportData() {
     try {
-      const res = await run(api.exportWorkspace());
-      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      // 导出接口不走 { data, meta } 信封,直接返回 DataExport 顶层对象。
+      const exported = await api.exportWorkspace();
+      const blob = new Blob([JSON.stringify(exported, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'workspace-export.json';
+      a.download = `workspace-export-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       message.success('已导出');
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '导出失败。');
+      if (isApiError(e) && e.isUnauthorized) {
+        await refreshSession();
+        navigate('/unlock', { replace: true });
+        return;
+      }
+      message.error(describeError(e, '导出失败。'));
     }
   }
 
-  function clearData() {
+  function clearData(scope: 'conversations' | 'all') {
+    const onlyChat = scope === 'conversations';
+    let typed = '';
     modal.confirm({
-      title: '清空全部数据',
-      content: '将删除所有目标、任务、消息与配置,且不可恢复。确定继续吗?',
-      okText: '清空',
+      title: onlyChat ? '清空聊天记录' : '清空全部数据',
+      content: (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <p style={{ margin: 0 }}>
+            {onlyChat
+              ? '只删除对话消息，目标、任务和日历保留。请输入「清除」确认。'
+              : '将删除所有目标、任务、消息与配置，且不可恢复。请输入「清除」确认。'}
+          </p>
+          <Input placeholder="清除" onChange={(e) => (typed = e.target.value)} />
+        </div>
+      ),
+      okText: onlyChat ? '清空聊天' : '清空',
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
-        await run(api.clearWorkspaceData());
-        message.success('已清空');
+        if (typed.trim() !== '清除') {
+          message.error('请先输入「清除」两个字。');
+          return Promise.reject();
+        }
+        const res = await run(api.clearWorkspaceData({ base_revision: revision, confirm_text: typed.trim(), scope }));
+        message.success(res.data.message);
         poke();
       },
     });
@@ -142,7 +207,7 @@ export function SettingsPage() {
       await refreshSession();
       navigate('/unlock', { replace: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '退出失败。');
+      message.error(describeError(e, '退出失败。'));
     }
   }
 
@@ -250,7 +315,11 @@ export function SettingsPage() {
                 <DownloadOutlined className={styles.rowIcon} />
                 <span>导出工作区数据(JSON)</span>
               </button>
-              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={clearData}>
+              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={() => clearData('conversations')}>
+                <DeleteOutlined className={styles.rowIcon} />
+                <span>清空聊天记录</span>
+              </button>
+              <button className={`${styles.rowBtn} ${styles.dangerText}`} onClick={() => clearData('all')}>
                 <DeleteOutlined className={styles.rowIcon} />
                 <span>清空全部数据</span>
               </button>

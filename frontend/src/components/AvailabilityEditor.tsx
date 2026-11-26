@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { App as AntApp, Modal } from 'antd';
-import { api, isApiError, monthDay, weekdayLabel, type DayBudget } from '../api';
+import { api, describeError, monthDay, weekdayLabel, type DayBudget } from '../api';
 import { useApp } from '../store/AppContext';
 import styles from './AvailabilityEditor.module.css';
 
@@ -38,7 +38,7 @@ export function AvailabilityEditor({
       onSaved();
       onClose();
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '保存失败,请重试。');
+      message.error(describeError(e, '保存失败,请重试。'));
     } finally {
       setBusy(false);
     }

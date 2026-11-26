@@ -55,9 +55,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (res.meta?.revision != null) setRevision(res.meta.revision);
         return res;
       } catch (e) {
-        if (isApiError(e) && e.isUnauthorized) {
-          setSession({ authenticated: false, authentication_required: true });
-          navigate('/unlock', { replace: true });
+        if (isApiError(e)) {
+          if (e.isUnauthorized) {
+            setSession({ authenticated: false, authentication_required: true });
+            navigate('/unlock', { replace: true });
+          } else if (e.isRevisionConflict) {
+            // 版本过期:把依赖数据的视图拉一遍,页面提示用户重新确认。
+            setRefreshKey((k) => k + 1);
+          }
         }
         throw e;
       }

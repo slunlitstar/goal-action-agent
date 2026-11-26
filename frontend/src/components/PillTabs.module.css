@@ -34,7 +34,7 @@
 .item {
   position: relative;
   z-index: 1;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 18px;
   border: 0;
   border-radius: 999px;

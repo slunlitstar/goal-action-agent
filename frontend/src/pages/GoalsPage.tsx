@@ -7,7 +7,7 @@ import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
 import { PillTabs } from '../components/PillTabs';
 import { EmptyIllustration } from '../components/Illustrations';
-import { WeekCalendar } from '../components/WeekCalendar';
+import { CalendarPanel } from '../components/CalendarPanel';
 import styles from './GoalsPage.module.css';
 
 function GoalCard({ goal }: { goal: Goal }) {
@@ -92,7 +92,7 @@ export function GoalsPage() {
 
       {!loading && !error && view === 'calendar' &&
         (activeGoal && dash ? (
-          <WeekCalendar goalId={activeGoal.id} today={dash.today} />
+          <CalendarPanel goalId={activeGoal.id} today={dash.today} />
         ) : (
           <div className="empty-box">
             <div className="ill">

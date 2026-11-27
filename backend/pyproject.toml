@@ -1,0 +1,26 @@
+[project]
+name = "gaa-backend"
+version = "0.1.0"
+description = "华为ICT创新赛：动态目标与行动管理应用后端（成员B）"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "cryptography>=50.0.2",
+    "fastapi>=0.163,<0.164",
+    "httpx>=0.28.1",
+    "pydantic>=2,<3",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.0,<3",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

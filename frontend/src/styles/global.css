@@ -41,10 +41,10 @@
   --shadow-pop: 0 16px 36px rgba(70, 84, 78, 0.14);
 
   /* 字体 */
-  --font-display: 'Baloo 2', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    system-ui, sans-serif;
-  --font-body: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
-    system-ui, -apple-system, sans-serif;
+  --font-display: 'Baloo 2', 'LXGW WenKai', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-body: 'LXGW WenKai', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', system-ui, -apple-system, sans-serif;
 
   /* 触控与安全区 */
   --nav-h: 78px;
@@ -207,6 +207,8 @@ select {
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
+  white-space: nowrap;
+  flex: none;
 }
 
 /* 分区标题 */

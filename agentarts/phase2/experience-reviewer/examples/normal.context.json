@@ -1,0 +1,31 @@
+{
+  "timezone": "Asia/Shanghai",
+  "current_date": "2026-11-20",
+  "workspace_revision": 12,
+  "goal": {
+    "id": "44444444-4444-4444-8444-000000000001",
+    "title": "课程复习",
+    "deadline": "2026-11-23"
+  },
+  "tasks": [
+    {
+      "id": "55555555-5555-4555-8555-000000000002",
+      "goal_id": "44444444-4444-4444-8444-000000000001",
+      "title": "复习单元2",
+      "execution_status": "partial",
+      "estimated_minutes": 30,
+      "remaining_minutes": 15,
+      "spent_minutes": null,
+      "required": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "66666666-6666-4666-8666-000000000002",
+      "kind": "confirmed_fact",
+      "task_id": "55555555-5555-4555-8555-000000000002",
+      "text": "用户已确认复习单元2为部分完成，还剩15分钟；实际投入时长未提供。"
+    }
+  ],
+  "experiences": []
+}

@@ -1,0 +1,3 @@
+{
+  "context_json": "{\"timezone\":\"Asia/Shanghai\",\"current_date\":\"2026-11-19\",\"workspace_revision\":0,\"goal\":{\"title\":\"课程复习\",\"description\":\"完成单元1至单元3的指定练习并核对答案，每单元明确需要30分钟，三个单元均必需，无先后依赖。不要求其他步骤。\",\"deadline\":\"2026-11-20\"},\"availability\":[{\"date\":\"2026-11-19\",\"available_minutes\":60,\"existing_occupancy_minutes\":30},{\"date\":\"2026-11-20\",\"available_minutes\":90,\"existing_occupancy_minutes\":30}]}"
+}

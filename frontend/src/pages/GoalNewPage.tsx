@@ -1,30 +1,53 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Spin, Switch } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { addDays, api, diffDays, isApiError, toDateStr, type DayBudget, type PlanProposal } from '../api';
+import { addDays, api, diffDays, describeError, toDateStr, type DayBudget, type PlanProposal } from '../api';
 import { useApp } from '../store/AppContext';
 import { ProposalPreview } from '../components/ProposalPreview';
 import { Sparkle } from '../components/Illustrations';
 import styles from './GoalNewPage.module.css';
+
+const DRAFT_KEY = 'ict.goal-draft';
+
+type Draft = { title: string; description: string; deadline: string; dailyMinutes: string; replaceBudget: boolean };
+
+function readDraft(): Partial<Draft> | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<Draft>) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function GoalNewPage() {
   const navigate = useNavigate();
   const { run, revision } = useApp();
   const { message } = AntApp.useApp();
   const today = api.serverToday || toDateStr(new Date());
+  const draft = useMemo(readDraft, []);
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [deadline, setDeadline] = useState(addDays(today, 7));
-  const [dailyMinutes, setDailyMinutes] = useState('60');
-  const [replaceBudget, setReplaceBudget] = useState(true);
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [description, setDescription] = useState(draft?.description ?? '');
+  const [deadline, setDeadline] = useState(draft?.deadline || addDays(today, 7));
+  const [dailyMinutes, setDailyMinutes] = useState(draft?.dailyMinutes || '60');
+  const [replaceBudget, setReplaceBudget] = useState(draft?.replaceBudget ?? true);
 
   const [step, setStep] = useState<'form' | 'generating' | 'preview'>('form');
   const [goalId, setGoalId] = useState<string | null>(null);
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [proposalRevision, setProposalRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  // 表单随时存草稿,离开页面再回来（或误触返回）不用重填。
+  useEffect(() => {
+    if (step !== 'form') return;
+    sessionStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ title, description, deadline, dailyMinutes, replaceBudget } satisfies Draft),
+    );
+  }, [step, title, description, deadline, dailyMinutes, replaceBudget]);
 
   const titleOk = title.trim().length > 0;
   const deadlineOk = deadline.length > 0 && diffDays(today, deadline) >= 0;
@@ -48,6 +71,7 @@ export function GoalNewPage() {
       return;
     }
     setStep('generating');
+    let createdGoalId: string | null = null;
     try {
       const created = await run(
         api.createGoal({
@@ -59,6 +83,9 @@ export function GoalNewPage() {
           replace_existing_budget: replaceBudget,
         }),
       );
+      createdGoalId = created.data.id;
+      setGoalId(createdGoalId);
+      sessionStorage.removeItem(DRAFT_KEY);
       const prop = await run(
         api.generateProposal(created.data.id, {
           base_revision: created.meta.revision,
@@ -70,8 +97,11 @@ export function GoalNewPage() {
       setProposalRevision(prop.meta.revision);
       setStep('preview');
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '生成计划失败,请重试。');
-      setStep('form');
+      message.error(describeError(e, '生成计划失败,请重试。'));
+      // The goal is already persisted. Retry from its detail page instead of
+      // creating a second goal after a model/network failure.
+      if (createdGoalId) navigate(`/goals/${createdGoalId}`, { replace: true });
+      else setStep('form');
     }
   }
 
@@ -83,7 +113,7 @@ export function GoalNewPage() {
       message.success('计划已保存,开始行动吧');
       navigate(`/goals/${goalId}`, { replace: true, viewTransition: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '确认失败,请重试。');
+      message.error(describeError(e, '确认失败,请重试。'));
       setBusy(false);
     }
   }
@@ -95,7 +125,7 @@ export function GoalNewPage() {
       await run(api.rejectProposal(proposal.id, { reason: '用户放弃该草案' }));
       navigate('/goals', { replace: true, viewTransition: true });
     } catch (e) {
-      message.error(isApiError(e) ? e.message : '操作失败。');
+      message.error(describeError(e, '操作失败。'));
       setBusy(false);
     }
   }
@@ -205,6 +235,15 @@ export function GoalNewPage() {
           busy={busy}
           onAccept={accept}
           onReject={reject}
+          onEdited={setProposal}
+            onWithoutExperiences={async()=>{
+              if(!goalId) return;
+              setBusy(true);
+              try {
+                const res=await run(api.generateProposal(goalId,{base_revision:proposalRevision,kind:'initial',use_experiences:false}));
+                setProposal(res.data);setProposalRevision(res.meta.revision);
+              } catch(e){message.error(describeError(e,'重新生成失败。'));}finally{setBusy(false);}
+            }}
           acceptLabel="确认并保存计划"
         />
       )}

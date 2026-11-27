@@ -5,7 +5,7 @@ import { LockOutlined } from '@ant-design/icons';
 import {
   api,
   getBackendMode,
-  isApiError,
+  describeError,
   MOCK_PASSWORD_HINT,
   setBackendMode,
   type BackendMode,
@@ -88,7 +88,7 @@ export function UnlockPage() {
         navigate('/', { replace: true });
       }
     } catch (err) {
-      message.error(isApiError(err) ? err.message : '解锁失败,请重试。');
+      message.error(describeError(err, '解锁失败,请重试。'));
       setSubmitting(false);
     }
   }

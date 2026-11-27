@@ -47,7 +47,8 @@ export function isSameDay(a: string, b: string): boolean {
 }
 
 /** 分钟 -> "2小时" / "45分钟" / "1小时15分" */
-export function minutesLabel(minutes: number): string {
+export function minutesLabel(minutes: number | null): string {
+  if (minutes === null) return '待确认';
   if (minutes <= 0) return '0分钟';
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

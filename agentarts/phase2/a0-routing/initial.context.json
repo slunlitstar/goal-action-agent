@@ -1,0 +1,22 @@
+{
+  "timezone": "Asia/Shanghai",
+  "current_date": "2026-11-20",
+  "workspace_revision": 0,
+  "goal": {
+    "title": "课程复习",
+    "description": "复习单元1至3，每单元30分钟，均为必需，无先后依赖；尚未建立正式计划。",
+    "deadline": "2026-11-21"
+  },
+  "availability": [
+    {
+      "date": "2026-11-20",
+      "available_minutes": 60,
+      "existing_occupancy_minutes": 30
+    },
+    {
+      "date": "2026-11-21",
+      "available_minutes": 90,
+      "existing_occupancy_minutes": 30
+    }
+  ]
+}

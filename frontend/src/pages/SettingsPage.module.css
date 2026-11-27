@@ -35,7 +35,8 @@
   background: var(--pink-soft);
   color: var(--pink-deep);
   border-radius: var(--radius-pill);
-  padding: 6px 14px;
+  padding: 10px 16px;
+  min-height: 44px;
   font-weight: 600;
   font-size: 14px;
 }

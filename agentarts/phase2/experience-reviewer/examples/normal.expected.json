@@ -1,0 +1,27 @@
+{
+  "reply": "单元2还剩15分钟。手机消息打断是你提出的可能原因，目前还不能确定。下次把手机放远一点是你打算尝试的方法，效果还待观察。",
+  "questions": [],
+  "review": {
+    "facts": [
+      {
+        "statement": "已提供的确认记录显示：复习单元2部分完成，还剩15分钟，实际投入时长未提供。",
+        "source_refs": ["66666666-6666-4666-8666-000000000002"]
+      }
+    ],
+    "cause_hypotheses": [
+      {
+        "statement": "用户认为可能受到手机消息打断，原因尚未核实。",
+        "origin": "user_reported",
+        "source_refs": ["query"]
+      }
+    ],
+    "trial": {
+      "action": "下次复习时把手机放远一点。",
+      "decision": "user_decided",
+      "source_refs": ["query"]
+    },
+    "observations": []
+  },
+  "experience_suggestion": null,
+  "experience_references": []
+}

@@ -1,19 +1,28 @@
 import type {
   AcceptInput,
+  Ack,
   ApiEnvelope,
   AvailabilityPatch,
   CalendarData,
   ChangeRecord,
   ChatInput,
   ChatTurn,
+  ClearInput,
   Dashboard,
   DayBudget,
+  Experience,
+  ExperienceCreate,
+  ExperiencePatch,
+  ReviewInput,
+  ReviewResponse,
+  ObservationInput,
   FeedbackInput,
   FeedbackRecord,
   Goal,
   GoalCreate,
   GoalDetail,
   GoalPatch,
+  DeleteDraftInput,
   Health,
   Message,
   ModelConfig,
@@ -38,7 +47,7 @@ export interface Backend {
   // session
   getSession(): Promise<ApiEnvelope<SessionState>>;
   createSession(password: string): Promise<ApiEnvelope<SessionState>>;
-  deleteSession(): Promise<ApiEnvelope<SessionState>>;
+  deleteSession(): Promise<ApiEnvelope<Ack>>;
   // health
   getHealth(): Promise<ApiEnvelope<Health>>;
   // goals
@@ -46,7 +55,8 @@ export interface Backend {
   listGoals(): Promise<ApiEnvelope<Goal[]>>;
   createGoal(input: GoalCreate): Promise<ApiEnvelope<Goal>>;
   getGoal(goalId: string): Promise<ApiEnvelope<GoalDetail>>;
-  patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<Goal>>;
+  patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<GoalDetail>>;
+  deleteDraft(goalId: string, input: DeleteDraftInput): Promise<ApiEnvelope<Ack>>;
   patchAvailability(input: AvailabilityPatch): Promise<ApiEnvelope<DayBudget[]>>;
   // proposals
   generateProposal(goalId: string, input: ProposalGenerate): Promise<ApiEnvelope<PlanProposal>>;
@@ -57,7 +67,7 @@ export interface Backend {
   // feedback
   saveFeedback(taskId: string, input: FeedbackInput): Promise<ApiEnvelope<FeedbackRecord>>;
   // chat
-  listMessages(goalId: string): Promise<ApiEnvelope<Message[]>>;
+  listMessages(goalId: string): Promise<ApiEnvelope<Message[]> & { store_conversation_history: boolean }>;
   sendMessage(input: ChatInput): Promise<ApiEnvelope<ChatTurn>>;
   // calendar & changes
   getCalendar(goalId: string, from: string, to: string): Promise<ApiEnvelope<CalendarData>>;
@@ -68,11 +78,19 @@ export interface Backend {
   listModelConfigs(): Promise<ApiEnvelope<ModelConfig[]>>;
   createModelConfig(input: ModelConfigCreate): Promise<ApiEnvelope<ModelConfig>>;
   patchModelConfig(configId: string, input: ModelConfigPatch): Promise<ApiEnvelope<ModelConfig>>;
-  deleteModelConfig(configId: string): Promise<ApiEnvelope<null>>;
+  deleteModelConfig(configId: string): Promise<ApiEnvelope<WorkspaceSettings>>;
   testModelConfig(configId: string): Promise<ApiEnvelope<ModelTestResult>>;
   // workspace
-  exportWorkspace(): Promise<ApiEnvelope<Record<string, unknown>>>;
-  clearWorkspaceData(): Promise<ApiEnvelope<null>>;
+  exportWorkspace(): Promise<Record<string, unknown>>;
+  clearWorkspaceData(input: ClearInput): Promise<ApiEnvelope<Ack>>;
+  // experiences（草案契约：路由与字段待后端定稿，当前仅 Mock 实现）
+  listExperiences(goalId?: string | null): Promise<ApiEnvelope<Experience[]>>;
+  getExperience(id: string): Promise<ApiEnvelope<Experience>>;
+  createExperience(input: ExperienceCreate): Promise<ApiEnvelope<Experience>>;
+  patchExperience(id: string, input: ExperiencePatch): Promise<ApiEnvelope<Experience>>;
+  deleteExperience(id: string, baseRevision: number): Promise<ApiEnvelope<Ack>>;
+  runReview(goalId: string, input: ReviewInput): Promise<ApiEnvelope<ReviewResponse>>;
+  addObservation(id: string, input: ObservationInput): Promise<ApiEnvelope<Experience>>;
   // 供页面展示"模拟模式"标识
   get simulated(): boolean;
   get serverToday(): string;

@@ -1,0 +1,7 @@
+{
+  "invoke_url": "",
+  "auth_type": "api_key",
+  "api_key": "",
+  "timeout_seconds": 60,
+  "max_response_bytes": 8388608
+}

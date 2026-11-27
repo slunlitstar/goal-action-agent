@@ -30,6 +30,20 @@ export interface ApiEnvelope<T> {
   meta: Meta;
 }
 
+/** 确认类响应：DELETE /session、DELETE /workspace/data 等操作的成功回执。 */
+export interface Ack {
+  ok: boolean;
+  message: string;
+}
+
+/** 清空工作区数据的请求体：必须带当前修订号与用户输入的确认文字；scope 走查询参数。 */
+export interface ClearInput {
+  base_revision: number;
+  confirm_text: string;
+  /** conversations=只清聊天记录；all=清空全部数据 */
+  scope: 'conversations' | 'all';
+}
+
 export interface ErrorBody {
   code: string;
   message: string;
@@ -56,7 +70,7 @@ export interface Task {
   goal_id: string;
   title: string;
   estimated_minutes: number;
-  remaining_minutes: number;
+  remaining_minutes: number | null;
   execution_status: ExecutionStatus;
   scheduled_date: string | null; // YYYY-MM-DD
   required: boolean;
@@ -87,14 +101,22 @@ export interface TaskChange {
   reason: string;
 }
 
+export interface ValidationConflict {
+  code: string;
+  message: string;
+  task_ids: string[];
+  date?: string | null;
+}
+
 export interface Capacity {
   required_remaining_minutes: number;
   available_minutes: number;
   deficit_minutes: number;
-  conflicts: string[];
+  conflicts: ValidationConflict[];
 }
 
 export interface PlanProposal {
+  experience_references?: {experience_id:string; title:string; application_reason:string}[];
   id: string;
   goal_id: string;
   kind: ProposalKind;
@@ -185,6 +207,8 @@ export interface ChatTurn {
   availability_suggestion: DayBudget[];
   proposal_id: string | null;
   history_stored: boolean;
+  /** 草案增补：对话内复盘建议卡，用于把「事实—原因—尝试」沉淀为经验。真实后端契约定稿前可能缺失。 */
+  review_result?: ReviewResponse | null;
 }
 
 export interface ChangeRecord {
@@ -240,12 +264,18 @@ export interface GoalPatch {
   deadline?: string;
 }
 
+export interface DeleteDraftInput {
+  base_revision: number;
+  confirm_delete: true;
+}
+
 export interface AvailabilityPatch {
   base_revision: number;
   days: DayBudget[];
 }
 
 export interface ProposalGenerate {
+  use_experiences?: boolean;
   base_revision: number;
   kind: ProposalKind;
   instruction?: string;
@@ -293,6 +323,8 @@ export interface SettingsPatch {
   model_source?: ModelSource;
   custom_config_id?: string | null;
   store_conversation_history?: boolean;
+  /** 切换到自定义服务时确认数据会被外部处理。 */
+  confirm_external_processing?: boolean;
 }
 
 export interface ModelConfigCreate {
@@ -310,6 +342,51 @@ export interface ModelConfigPatch {
 }
 
 export interface ModelTestResult {
-  ok: boolean;
+  config_id: string;
+  status: 'passed' | 'failed';
   message: string;
+  latency_ms: number;
+  tested_at: string;
+}
+
+// ---- 经验与复盘：对应后端 schemas/experience.py ----
+export type EvidenceStatus = 'pending_observation' | 'user_reported_observation';
+export type ExperienceOutcome = 'unknown' | 'effective' | 'ineffective' | 'neutral';
+export interface SourceStatement { statement: string; source_refs: string[] }
+export interface CauseHypothesis extends SourceStatement { origin: 'user_reported' | 'model_suggested' }
+export interface Trial { action: string; decision: 'suggested' | 'user_decided'; source_refs: string[] }
+export interface Review {
+  facts: SourceStatement[]; cause_hypotheses: CauseHypothesis[];
+  trial: Trial | null; observations: SourceStatement[];
+}
+export interface ExperienceSuggestion {
+  title: string; applicable_when: string; lesson: string; limitations: string;
+  evidence_status: EvidenceStatus; source_refs: string[];
+}
+export interface ReviewResponse {
+  reply: string; questions: string[]; review: Review;
+  experience_suggestion: ExperienceSuggestion | null;
+  experience_references: { experience_id: string; application_reason: string }[];
+}
+export interface ReviewInput { base_revision: number; text: string; task_id?: string | null }
+export interface Experience extends Review {
+  id: string; goal_id: string | null; task_id: string | null; feedback_id: string | null;
+  title: string; situation: string; applicability: string; lesson: string; limitations: string;
+  lifecycle_status: 'confirmed' | 'inactive'; evidence_status: EvidenceStatus;
+  outcome: ExperienceOutcome; hypothesis_status: 'unverified' | 'verified' | 'rejected';
+  enabled: boolean; reference_count: number; source_refs: string[];
+  observed_at: string | null; created_at: string; updated_at: string;
+}
+export interface ExperienceCreate extends Review {
+  base_revision: number; confirm_save: true; title: string; situation: string;
+  applicability: string; lesson: string; limitations: string;
+  goal_id: string | null; task_id: string | null; source_refs: string[];
+  evidence_status: EvidenceStatus; outcome: ExperienceOutcome;
+}
+export type ExperiencePatch = Partial<Pick<Experience,
+  'title' | 'situation' | 'applicability' | 'lesson' | 'limitations' |
+  'facts' | 'cause_hypotheses' | 'trial' | 'observations' | 'source_refs' |
+  'lifecycle_status' | 'evidence_status' | 'outcome' | 'hypothesis_status' | 'enabled'>> & { base_revision: number };
+export interface ObservationInput {
+  base_revision: number; observation: string; source_refs: string[]; outcome: ExperienceOutcome;
 }

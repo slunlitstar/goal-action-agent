@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Goal Action Agent Demo API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "2026-11-15开发交接契约；未实现服务。移动端优先，默认AgentArts，可选自定义文本API，单演示工作区。所有业务字段以本规范为准。"
   },
   "servers": [
@@ -4002,6 +4002,799 @@
           }
         }
       }
+    },
+    "/api/v1/experiences": {
+      "get": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "List Experiences",
+        "operationId": "list_experiences_api_v1_experiences_get",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Goal Id"
+            }
+          },
+          {
+            "name": "lifecycle_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lifecycle Status"
+            }
+          },
+          {
+            "name": "include_inactive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Include Inactive"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "experiences": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Experience"
+                          }
+                        }
+                      },
+                      "required": [
+                        "experiences"
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Create Experience",
+        "operationId": "create_experience_api_v1_experiences_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperienceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "experience": {
+                          "$ref": "#/components/schemas/Experience"
+                        }
+                      },
+                      "required": [
+                        "experience"
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/experiences/{experience_id}": {
+      "get": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Get Experience",
+        "operationId": "get_experience_api_v1_experiences__experience_id__get",
+        "parameters": [
+          {
+            "name": "experience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experience Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "experience": {
+                          "$ref": "#/components/schemas/Experience"
+                        }
+                      },
+                      "required": [
+                        "experience"
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Update Experience",
+        "operationId": "update_experience_api_v1_experiences__experience_id__patch",
+        "parameters": [
+          {
+            "name": "experience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experience Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperiencePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "experience": {
+                          "$ref": "#/components/schemas/Experience"
+                        }
+                      },
+                      "required": [
+                        "experience"
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Delete Experience",
+        "operationId": "delete_experience_api_v1_experiences__experience_id__delete",
+        "parameters": [
+          {
+            "name": "experience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experience Id"
+            }
+          },
+          {
+            "name": "base_revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Base Revision"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Ack"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/experiences/{experience_id}/observations": {
+      "post": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Add Observation",
+        "operationId": "add_observation_api_v1_experiences__experience_id__observations_post",
+        "parameters": [
+          {
+            "name": "experience_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experience Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "experience": {
+                          "$ref": "#/components/schemas/Experience"
+                        }
+                      },
+                      "required": [
+                        "experience"
+                      ]
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/goals/{goal_id}/reviews": {
+      "post": {
+        "tags": [
+          "experiences"
+        ],
+        "summary": "Create Review",
+        "operationId": "create_review_api_v1_goals__goal_id__reviews_post",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Goal Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReviewResponse"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "字段不合法；标准错误信封",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "meta"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/goals/{goal_id}/draft": {
+      "delete": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "确认删除尚无正式计划的目标草稿",
+        "description": "仅draft且无任务、已接受计划或反馈时允许。删除关联候选、聊天与草稿历史；保留共享预算及其他目标。关联经验保留、解除目标关联并停用。事务提升revision；不调用模型。",
+        "parameters": [
+          {
+            "name": "goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteDraftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "草稿已删除",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Ack"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "草稿不存在"
+          },
+          "409": {
+            "description": "版本过期或已存在正式计划，保持数据不变"
+          },
+          "422": {
+            "description": "缺少确认或合法幂等键"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4155,59 +4948,74 @@
         ]
       },
       "Task": {
-        "type": "object",
         "additionalProperties": false,
+        "description": "对外任务对象，对齐 components/schemas/Task。",
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "title": "Id",
+            "type": "string"
           },
           "goal_id": {
-            "type": "string",
-            "format": "uuid"
+            "title": "Goal Id",
+            "type": "string"
           },
           "title": {
-            "type": "string",
+            "maxLength": 200,
             "minLength": 1,
-            "maxLength": 200
+            "title": "Title",
+            "type": "string"
           },
           "estimated_minutes": {
-            "type": "integer",
+            "maximum": 1440,
             "minimum": 1,
-            "maximum": 1440
+            "title": "Estimated Minutes",
+            "type": "integer"
           },
           "remaining_minutes": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1440
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
           },
           "execution_status": {
-            "type": "string",
             "enum": [
               "todo",
               "partial",
               "done",
               "blocked",
               "unknown"
-            ]
+            ],
+            "title": "Execution Status",
+            "type": "string"
           },
           "scheduled_date": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date"
+                "format": "date",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Scheduled Date"
           },
           "required": {
+            "title": "Required",
             "type": "boolean"
           },
           "notes": {
-            "type": "string",
-            "maxLength": 2000
+            "default": "",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
           }
         },
         "required": [
@@ -4218,9 +5026,10 @@
           "remaining_minutes",
           "execution_status",
           "scheduled_date",
-          "required",
-          "notes"
-        ]
+          "required"
+        ],
+        "title": "Task",
+        "type": "object"
       },
       "TaskDraft": {
         "type": "object",
@@ -4263,19 +5072,20 @@
         ]
       },
       "TaskChange": {
-        "type": "object",
         "additionalProperties": false,
+        "description": "变化前后对照。before 来自服务器当前数据，不信任客户端。",
         "properties": {
           "operation": {
-            "type": "string",
             "enum": [
               "create",
               "update"
-            ]
+            ],
+            "title": "Operation",
+            "type": "string"
           },
           "task_id": {
-            "type": "string",
-            "format": "uuid"
+            "title": "Task Id",
+            "type": "string"
           },
           "before": {
             "anyOf": [
@@ -4291,9 +5101,10 @@
             "$ref": "#/components/schemas/Task"
           },
           "reason": {
-            "type": "string",
+            "maxLength": 1000,
             "minLength": 1,
-            "maxLength": 1000
+            "title": "Reason",
+            "type": "string"
           }
         },
         "required": [
@@ -4302,68 +5113,78 @@
           "before",
           "after",
           "reason"
-        ]
+        ],
+        "title": "TaskChange",
+        "type": "object"
       },
       "ValidationConflict": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "code": {
-            "type": "string",
+            "maxLength": 100,
             "minLength": 1,
-            "maxLength": 100
+            "title": "Code",
+            "type": "string"
           },
           "message": {
-            "type": "string",
+            "maxLength": 1000,
             "minLength": 1,
-            "maxLength": 1000
+            "title": "Message",
+            "type": "string"
           },
           "task_ids": {
-            "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+              "type": "string"
+            },
+            "title": "Task Ids",
+            "type": "array"
           },
           "date": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date"
+                "format": "date",
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null,
+            "title": "Date"
           }
         },
         "required": [
           "code",
           "message",
           "task_ids"
-        ]
+        ],
+        "title": "ValidationConflict",
+        "type": "object"
       },
       "Capacity": {
-        "type": "object",
         "additionalProperties": false,
         "properties": {
           "required_remaining_minutes": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "title": "Required Remaining Minutes",
+            "type": "integer"
           },
           "available_minutes": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "title": "Available Minutes",
+            "type": "integer"
           },
           "deficit_minutes": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "title": "Deficit Minutes",
+            "type": "integer"
           },
           "conflicts": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/ValidationConflict"
-            }
+            },
+            "title": "Conflicts",
+            "type": "array"
           }
         },
         "required": [
@@ -4371,7 +5192,9 @@
           "available_minutes",
           "deficit_minutes",
           "conflicts"
-        ]
+        ],
+        "title": "Capacity",
+        "type": "object"
       },
       "ProposalSummary": {
         "type": "object",
@@ -4424,91 +5247,113 @@
         ]
       },
       "PlanProposal": {
-        "type": "object",
         "additionalProperties": false,
+        "description": "完整草案，对齐 components/schemas/PlanProposal。",
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "title": "Id",
+            "type": "string"
           },
           "goal_id": {
-            "type": "string",
-            "format": "uuid"
+            "title": "Goal Id",
+            "type": "string"
           },
           "kind": {
-            "type": "string",
             "enum": [
               "initial",
               "adjust"
-            ]
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "status": {
-            "type": "string",
             "enum": [
               "pending",
               "accepted",
               "rejected"
-            ]
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "base_revision": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
           },
           "summary": {
-            "type": "string",
+            "maxLength": 2000,
             "minLength": 1,
-            "maxLength": 2000
+            "title": "Summary",
+            "type": "string"
           },
           "can_accept": {
+            "title": "Can Accept",
             "type": "boolean"
           },
           "outcome": {
-            "type": "string",
             "enum": [
               "feasible",
               "infeasible",
               "needs_clarification"
-            ]
+            ],
+            "title": "Outcome",
+            "type": "string"
           },
           "reasons": {
-            "type": "array",
             "items": {
-              "type": "string",
+              "maxLength": 1000,
               "minLength": 1,
-              "maxLength": 1000
-            }
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
           },
           "changes": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/TaskChange"
-            }
+            },
+            "title": "Changes",
+            "type": "array"
           },
           "capacity": {
             "$ref": "#/components/schemas/Capacity"
           },
           "provider": {
-            "type": "string",
             "enum": [
               "mock",
               "agentarts",
               "custom"
-            ]
+            ],
+            "title": "Provider",
+            "type": "string"
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
           },
           "applied_revision": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null,
+            "title": "Applied Revision"
+          },
+          "experience_references": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Experience References",
+            "type": "array"
           }
         },
         "required": [
@@ -4524,9 +5369,10 @@
           "changes",
           "capacity",
           "provider",
-          "created_at",
-          "applied_revision"
-        ]
+          "created_at"
+        ],
+        "title": "PlanProposal",
+        "type": "object"
       },
       "FeedbackInput": {
         "type": "object",
@@ -5164,7 +6010,7 @@
         "properties": {
           "schema_version": {
             "type": "string",
-            "const": "1.0.0"
+            "const": "1.1.0"
           },
           "exported_at": {
             "type": "string",
@@ -5235,6 +6081,12 @@
               "model_source",
               "store_conversation_history"
             ]
+          },
+          "experiences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Experience"
+            }
           }
         },
         "required": [
@@ -5248,7 +6100,8 @@
           "proposals",
           "changes",
           "messages",
-          "preferences"
+          "preferences",
+          "experiences"
         ]
       },
       "Ack": {
@@ -5389,29 +6242,47 @@
         ]
       },
       "ProposalGenerate": {
-        "type": "object",
         "additionalProperties": false,
+        "description": "生成草案请求。",
         "properties": {
           "base_revision": {
-            "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
           },
           "kind": {
-            "type": "string",
             "enum": [
               "initial",
               "adjust"
-            ]
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "instruction": {
-            "type": "string",
-            "maxLength": 4000
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instruction"
+          },
+          "use_experiences": {
+            "default": true,
+            "title": "Use Experiences",
+            "type": "boolean"
           }
         },
         "required": [
           "base_revision",
           "kind"
-        ]
+        ],
+        "title": "ProposalGenerate",
+        "type": "object"
       },
       "ProposalPatch": {
         "type": "object",
@@ -5614,6 +6485,1015 @@
           "base_revision",
           "confirm_text"
         ]
+      },
+      "CauseHypothesis": {
+        "additionalProperties": false,
+        "description": "原因假设：默认未核实，origin 区分用户报告与模型建议。",
+        "properties": {
+          "statement": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "user_reported",
+              "model_suggested"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statement",
+          "origin",
+          "source_refs"
+        ],
+        "title": "CauseHypothesis",
+        "type": "object"
+      },
+      "SourceStatement": {
+        "additionalProperties": false,
+        "description": "带逐项来源的陈述（facts/observations 通用）。",
+        "properties": {
+          "statement": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "statement",
+          "source_refs"
+        ],
+        "title": "SourceStatement",
+        "type": "object"
+      },
+      "Trial": {
+        "additionalProperties": false,
+        "description": "改进尝试：suggested 不能冒充用户确认（user_decided）。",
+        "properties": {
+          "action": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "suggested",
+              "user_decided"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "action",
+          "decision",
+          "source_refs"
+        ],
+        "title": "Trial",
+        "type": "object"
+      },
+      "Experience": {
+        "additionalProperties": false,
+        "description": "持久化后的经验（对外 Experience）。",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "goal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "feedback_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "situation": {
+            "title": "Situation",
+            "type": "string"
+          },
+          "applicability": {
+            "title": "Applicability",
+            "type": "string"
+          },
+          "lesson": {
+            "title": "Lesson",
+            "type": "string"
+          },
+          "limitations": {
+            "title": "Limitations",
+            "type": "string"
+          },
+          "lifecycle_status": {
+            "enum": [
+              "confirmed",
+              "inactive"
+            ],
+            "title": "Lifecycle Status",
+            "type": "string"
+          },
+          "evidence_status": {
+            "enum": [
+              "pending_observation",
+              "user_reported_observation"
+            ],
+            "title": "Evidence Status",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "unknown",
+              "effective",
+              "ineffective",
+              "neutral"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "hypothesis_status": {
+            "enum": [
+              "unverified",
+              "verified",
+              "rejected"
+            ],
+            "title": "Hypothesis Status",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "reference_count": {
+            "title": "Reference Count",
+            "type": "integer"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "cause_hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/CauseHypothesis"
+            },
+            "title": "Cause Hypotheses",
+            "type": "array"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "goal_id",
+          "task_id",
+          "feedback_id",
+          "title",
+          "situation",
+          "applicability",
+          "lesson",
+          "limitations",
+          "lifecycle_status",
+          "evidence_status",
+          "outcome",
+          "hypothesis_status",
+          "enabled",
+          "reference_count",
+          "facts",
+          "cause_hypotheses",
+          "trial",
+          "observations",
+          "source_refs",
+          "observed_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Experience",
+        "type": "object"
+      },
+      "ExperienceInput": {
+        "additionalProperties": false,
+        "description": "确认保存经验（POST /experiences）。\n\n保存即 lifecycle_status=confirmed；未尝试时 evidence_status=\npending_observation、enabled=false。不允许通过本输入直接启用或\n把原因假设标记为 verified。",
+        "properties": {
+          "base_revision": {
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "confirm_save": {
+            "const": true,
+            "title": "Confirm Save",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "situation": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Situation",
+            "type": "string"
+          },
+          "applicability": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Applicability",
+            "type": "string"
+          },
+          "lesson": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Lesson",
+            "type": "string"
+          },
+          "limitations": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Limitations",
+            "type": "string"
+          },
+          "goal_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Goal Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          },
+          "feedback_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Feedback Id"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "maxItems": 10,
+            "title": "Facts",
+            "type": "array"
+          },
+          "cause_hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/CauseHypothesis"
+            },
+            "maxItems": 10,
+            "title": "Cause Hypotheses",
+            "type": "array"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "maxItems": 10,
+            "title": "Observations",
+            "type": "array"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "evidence_status": {
+            "default": "pending_observation",
+            "enum": [
+              "pending_observation",
+              "user_reported_observation"
+            ],
+            "title": "Evidence Status",
+            "type": "string"
+          },
+          "outcome": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "effective",
+              "ineffective",
+              "neutral"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_revision",
+          "confirm_save",
+          "title",
+          "applicability"
+        ],
+        "title": "ExperienceInput",
+        "type": "object"
+      },
+      "ExperiencePatch": {
+        "additionalProperties": false,
+        "description": "更正/停用/启用（PATCH /experiences/{id}）。\n\n全字段可选；不包含 id/reference_count/created_at 等服务端字段。\nenabled 可写，代表用户明确授权启用或停用。",
+        "properties": {
+          "base_revision": {
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Situation"
+          },
+          "applicability": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Applicability"
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lesson"
+          },
+          "limitations": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Limitations"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceStatement"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Facts"
+          },
+          "cause_hypotheses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CauseHypothesis"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cause Hypotheses"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "observations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceStatement"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Observations"
+          },
+          "source_refs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Refs"
+          },
+          "lifecycle_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed",
+                  "inactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lifecycle Status"
+          },
+          "evidence_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending_observation",
+                  "user_reported_observation"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Evidence Status"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unknown",
+                  "effective",
+                  "ineffective",
+                  "neutral"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outcome"
+          },
+          "hypothesis_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unverified",
+                  "verified",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hypothesis Status"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Enabled"
+          }
+        },
+        "required": [
+          "base_revision"
+        ],
+        "title": "ExperiencePatch",
+        "type": "object"
+      },
+      "ObservationInput": {
+        "additionalProperties": false,
+        "description": "观察回填（POST /experiences/{id}/observations）。\n\n允许 outcome=unknown（看不出效果）；回填后 evidence_status=\nuser_reported_observation，但不自动 enabled，保持用户停用/不启用选择。",
+        "properties": {
+          "base_revision": {
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "observation": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Observation",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "outcome": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "effective",
+              "ineffective",
+              "neutral"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_revision",
+          "observation"
+        ],
+        "title": "ObservationInput",
+        "type": "object"
+      },
+      "ReviewInput": {
+        "additionalProperties": false,
+        "description": "复盘请求（POST /goals/{goal_id}/reviews）。",
+        "properties": {
+          "base_revision": {
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "base_revision",
+          "text"
+        ],
+        "title": "ReviewInput",
+        "type": "object"
+      },
+      "ExperienceReference": {
+        "additionalProperties": false,
+        "description": "已有经验的引用：ID + 适用理由，经服务端过滤复核。",
+        "properties": {
+          "experience_id": {
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Experience Id",
+            "type": "string"
+          },
+          "application_reason": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Application Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experience_id",
+          "application_reason"
+        ],
+        "title": "ExperienceReference",
+        "type": "object"
+      },
+      "ExperienceSuggestion": {
+        "additionalProperties": false,
+        "description": "A4 待确认经验候选；不直接落库，需用户确认。",
+        "properties": {
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "applicable_when": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Applicable When",
+            "type": "string"
+          },
+          "lesson": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Lesson",
+            "type": "string"
+          },
+          "limitations": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Limitations",
+            "type": "string"
+          },
+          "evidence_status": {
+            "enum": [
+              "pending_observation",
+              "user_reported_observation"
+            ],
+            "title": "Evidence Status",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "applicable_when",
+          "lesson",
+          "limitations",
+          "evidence_status",
+          "source_refs"
+        ],
+        "title": "ExperienceSuggestion",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "description": "A4 review 块：事实/原因/尝试/观察，分别表示。",
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "maxItems": 10,
+            "title": "Facts",
+            "type": "array"
+          },
+          "cause_hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/CauseHypothesis"
+            },
+            "maxItems": 10,
+            "title": "Cause Hypotheses",
+            "type": "array"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatement"
+            },
+            "maxItems": 10,
+            "title": "Observations",
+            "type": "array"
+          }
+        },
+        "title": "Review",
+        "type": "object"
+      },
+      "ReviewResponse": {
+        "additionalProperties": false,
+        "description": "A4 复盘五字段承接（即时响应，不自动持久化）。",
+        "properties": {
+          "reply": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reply",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Questions",
+            "type": "array"
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review"
+          },
+          "experience_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperienceSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "experience_references": {
+            "items": {
+              "$ref": "#/components/schemas/ExperienceReference"
+            },
+            "maxItems": 10,
+            "title": "Experience References",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply",
+          "review"
+        ],
+        "title": "ReviewResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "DeleteDraftInput": {
+        "additionalProperties": false,
+        "properties": {
+          "base_revision": {
+            "minimum": 0,
+            "title": "Base Revision",
+            "type": "integer"
+          },
+          "confirm_delete": {
+            "const": true,
+            "title": "Confirm Delete",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "base_revision",
+          "confirm_delete"
+        ],
+        "title": "DeleteDraftInput",
+        "type": "object"
       }
     }
   },

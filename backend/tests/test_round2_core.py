@@ -242,6 +242,22 @@ def test_feedback_todo_restores_estimate(client: TestClient) -> None:
 
 # ---------------- 初始草案编辑 ----------------
 
+def test_patch_initial_proposal_missing_date_is_validation_error(client: TestClient) -> None:
+    goal_id = _create_goal(client)
+    initial = _generate(client, goal_id)
+    r = client.patch(
+        f"{API}/proposals/{initial['id']}",
+        json={"base_revision": 1, "initial_tasks": [{
+            "title": "未填写日期的任务", "estimated_minutes": 30,
+            "scheduled_date": None, "required": True, "notes": "",
+        }]},
+    )
+    assert r.status_code == 422, r.text
+    reread = client.get(f"{API}/proposals/{initial['id']}")
+    assert reread.json()["data"]["changes"] == initial["changes"]
+    assert reread.json()["meta"]["revision"] == 1
+
+
 def test_patch_initial_proposal_rebuilds_tasks(client: TestClient) -> None:
     goal_id = _create_goal(client)  # revision 1
     initial = _generate(client, goal_id)  # pending，revision 仍 1
@@ -375,10 +391,10 @@ def test_adjust_accept_done_protected(client: TestClient) -> None:
         client, target_id, 3, execution_status="done"
     ).status_code == 200
 
-    # 用最新 revision 接受：版本通过，但撞上 DONE_PROTECTED
+    # 最新 revision 不能包装旧草案，先拒绝过期基线。
     accept = client.post(
         f"{API}/proposals/{adjust_id}/accept",
         json={"base_revision": 4},
     )
     assert accept.status_code == 409
-    assert accept.json()["error"]["code"] == "DONE_PROTECTED"
+    assert accept.json()["error"]["code"] == "REVISION_CONFLICT"

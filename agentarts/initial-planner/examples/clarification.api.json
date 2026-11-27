@@ -19,8 +19,6 @@
   "warnings": [],
   "provider": "agentarts",
   "simulated": false,
-  "session_id": "cd18a869-74d3-45b4-8cb5-c62ae17e51b8",
-  "request_id": "09766e9f-af19-41c3-b325-7a1a3f8740bf",
   "elapsed_ms": 7172,
   "usage": null,
   "event_counts": {
@@ -35,5 +33,6 @@
     "outcome_matches": true,
     "normal_required_minutes_match": true,
     "semantic_coverage": "仍需人工核对单元覆盖和新增要求"
-  }
+  },
+  "redaction_note": "Transport session and request identifiers removed; business result retained."
 }

@@ -194,6 +194,8 @@ def update_experience(
 
     data = payload.model_dump(exclude_unset=True)
     data.pop("base_revision", None)
+    if any(value is None for key,value in data.items() if key != "trial"):
+        raise ValidationAppError("经验字段不能置空为 null；请使用空文本或空列表。")
 
     # 结合本次变更后的目标生命周期
     target_lifecycle = data.get("lifecycle_status", row.lifecycle_status)
@@ -433,17 +435,57 @@ async def run_review(
     context = build_review_context(db, goal_id, payload.task_id)
 
     settings = get_settings()
-    if settings.is_mock:
+    from app.services.settings import ensure_app_settings
+    custom=ensure_app_settings(db).model_source=="custom"
+    if settings.is_mock and not custom:
         # 本地确定性替身，明确模拟
         result = _mock_review(context, payload.text)
         provider, simulated = "mock", True
     else:
         # 真实 A0/A4 链路；凭据缺失由适配器显式失败，不静默回退 mock
+        if custom:
+            import json
+            from app.adapters.factory import get_workspace_planner
+            from app.adapters.review import ReviewAdapter
+            from app.schemas.experience import ReviewResponse
+            adapter=get_workspace_planner(settings,db)
+            db.rollback()
+            try:
+                raw,_=await adapter.chat_completion_text(json.dumps({"instruction":"复盘事实、可能原因、尝试与观察；只给待确认经验候选。",
+                    "query":payload.text,"context":context,"schema":ReviewResponse.model_json_schema()},ensure_ascii=False))
+                result=ReviewAdapter._parse_answer(raw)
+            finally:
+                await adapter.aclose()
+            db.expire_all()
+            goals_service.check_base_revision(db,payload.base_revision)
+            _validate_review_references(result,context)
+            return result,"custom",False
         adapter = _get_review_adapter()
+        db.rollback()
         result = await adapter.run_review(payload.text, context)
+        db.expire_all()
+        goals_service.check_base_revision(db, payload.base_revision)
         provider, simulated = adapter.provider_name, adapter.simulated
 
+    _validate_review_references(result,context)
     return result, provider, simulated
+
+
+def _validate_review_references(result, context):
+    from app.core.errors import ExternalFailureError
+    known={"query",*(s["id"] for s in context["sources"]),*(t["id"] for t in context["tasks"])}
+    known.update(e["id"] for e in context["experiences"])
+    def check(node):
+        if isinstance(node,dict):
+            if "source_refs" in node and not set(node["source_refs"])<=known:
+                raise ExternalFailureError("复盘引用了未提供的来源，未保存候选。")
+            for value in node.values(): check(value)
+        elif isinstance(node,list):
+            for value in node: check(value)
+    check(result)
+    active={e["id"] for e in context["experiences"] if e["active"] and e["confirmed"] and not e["deleted"]}
+    if any(r["experience_id"] not in active for r in result["experience_references"]):
+        raise ExternalFailureError("复盘引用了不可用的经验。")
 
 
 # ==================== 规划引用 ====================

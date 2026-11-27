@@ -65,7 +65,7 @@ def export_workspace(db: Session) -> dict:
     experience_rows = db.scalars(select(Experience)).all()
 
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "exported_at": server_now(),
         "timezone": "Asia/Shanghai",
         "goals": [goal_to_dict(g) for g in goal_rows],

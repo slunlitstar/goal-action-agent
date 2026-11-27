@@ -1,6 +1,8 @@
 """目标相关模型：Goal、GoalCreate、GoalPatch、GoalDetail。"""
 from __future__ import annotations
 
+from typing import Literal
+
 from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -64,3 +66,7 @@ class GoalDetail(BaseModel):
     tasks: list[Task]
     availability: list[DayBudget]
     pending_proposals: list[ProposalSummary]
+class DeleteDraftInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    base_revision: int = Field(ge=0)
+    confirm_delete: Literal[True]

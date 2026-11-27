@@ -37,6 +37,11 @@ class LowcodeAdapter(PlannerAdapter):
 
     def __init__(self, settings: Settings):
         self.config_file = settings.lowcode_config_file
+        self.settings = settings
+
+    async def generate_adjustment_plan(self, context: dict) -> InternalPlanCandidate:
+        from app.adapters.roles import adjust
+        return await adjust(self.settings, context)
 
     async def generate_initial_plan(self, context: dict) -> InternalPlanCandidate:
         if not self.config_file:

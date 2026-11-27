@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.meta import envelope
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.schemas.message import ChatInput
 from app.services import messages as messages_service, workspace
@@ -21,14 +22,16 @@ def list_messages(goal_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/goals/{goal_id}/messages", status_code=201)
-def send_message(
+async def send_message(
     goal_id: str, payload: ChatInput, db: Session = Depends(get_db)
 ) -> dict:
-    data = messages_service.send_message(db, goal_id, payload)
+    data = await messages_service.send_message(db, goal_id, payload)
+    provider=data.pop("_provider")
+    simulated=data.pop("_simulated")
     # 聊天不提升 revision；模拟理解
     return envelope(
         data,
         revision=workspace.get_revision(db),
-        provider="mock",
-        simulated=True,
+        provider=provider,
+        simulated=simulated,
     )

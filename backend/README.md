@@ -1,97 +1,54 @@
 # goal-action-agent backend
 
-动态目标与行动管理应用的后端服务，由成员 B（后端）负责。
-本版目标：在不依赖真实平台密钥的前提下，先按交接协议预留 AgentArts 适配器边界，
-用 MockAdapter 跑通「创建目标 → 生成初始计划草案 → 接受确认」首条链路。
+当前后端负责目标、任务与共享时间预算、计划候选及确认、交流反馈、日历、模型配置和复盘经验。使用 Python 3.12、FastAPI、Pydantic v2、SQLAlchemy 2、SQLite 与 Alembic；业务接口统一为 /api/v1。
 
-2026-11-18 联调更新：独立分支已新增低代码适配器、页面必要查询与请求保护，完成一次真实页面生成→确认→刷新读回。后端 26 项、调用器 24 项测试通过。默认仍为 Mock，旧适配器保留；详情、启动方法和未实现范围见[低代码联调记录](低代码联调记录.md)。下文 Mock 骨架说明保留作背景，当前能力以联调记录为准。
+默认 PLANNER_PROVIDER=mock，无需平台凭证。真实演示显式使用 lowcode：初始规划走独立 A1 调用器，普通交流、反馈理解、动态调整和复盘经验走 A0 发布 API。用户选择的自定义模型单独接入并明确标识来源。外部调用失败不会自动生成假成功结果。
 
-- 语言/运行时：Python 3.12（要求 `>=3.12,<3.13`）
-- 框架：FastAPI + Pydantic v2
-- 存储：SQLite + SQLAlchemy 2 + Alembic 迁移
-- 模型调用：统一走 `PlannerAdapter` 抽象，当前默认 `MockAdapter`
-- 所有业务接口统一前缀：`/api/v1`
+## 本地 Mock 开发
 
-## 目录结构
+从 backend/ 执行：
 
-```
-backend/
-├─ app/
-│  ├─ main.py              # 应用入口（create_app，模块级 app）
-│  ├─ core/                # 配置、错误处理、元信息、日期感知 JSON 工具
-│  ├─ db/                  # 引擎、会话、ORM 模型
-│  ├─ schemas/             # Pydantic 请求/响应模型（对齐 openapi.json）
-│  ├─ adapters/            # 模型适配器：base / mock / agentarts / factory
-│  ├─ services/            # 业务逻辑：目标、草案、工作区版本、序列化
-│  └─ api/v1/              # 路由：health、goals、proposals
-├─ migrations/             # Alembic 迁移脚本
-├─ tests/                  # pytest 端到端用例
-├─ pyproject.toml
-├─ alembic.ini
-└─ .env.example            # 无密钥环境变量示例（复制为 .env 后使用）
-```
+    uv sync --locked
+    Copy-Item .env.example .env  # 仅首次创建；已有配置不要覆盖
+    uv run alembic upgrade head
+    uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-## 快速开始
+默认库为 backend/data/app.db。升级任何已有工作区前先备份，保留完整迁移链，禁止为升级而删除原库。接口文档为 /docs，健康检查为 /api/v1/health。
 
-以下命令均在 `backend/` 目录下执行。
+## 真实低代码演示
 
-```powershell
-# 1. 安装依赖并创建虚拟环境（uv 会自动锁定 Python 3.12）
-uv sync
+初始规划配置格式见 ../agentarts/lowcode-initial-planner/lowcode.config.example.json；A0 配置格式见 ../agentarts/phase2/a0-api/a0.config.example.json。只在本机 .private/ 或其他私密目录填写真实值，不提交，不向浏览器传递，不打印请求头。
 
-# 2. 复制环境变量示例（默认 mock，无需任何密钥）
-Copy-Item .env.example .env
+先备份已有演示库，使用独立联调库。从仓库根执行（python 应指向已安装后端依赖的 Python 3.12 环境）：
 
-# 3. 执行数据库迁移，生成 data/app.db
-uv run alembic upgrade head
+    python -B backend/scripts/run_demo_integration.py --initial-config .private/lowcode.config.json --a0-config .private/a0.config.json --database .private/integration.db
 
-# 4. 启动开发服务
-uv run uvicorn app.main:app --reload --port 8000
-```
+脚本显式选择配置及数据库、执行迁移、仅监听 127.0.0.1；启动不调用模型。允许重用选定的持久联调库，不触碰其他数据库。页面生成、交流或复盘操作可能触发计费调用，代码回归使用下述离线测试。
 
-启动后：
+手机演示可额外传入 --port 8001 --access-password-file .private/phone-access.txt。口令文件由使用者私下创建，至少 8 个字符。后端仍只监听回环地址，通过前端同源代理访问；前端启动方式见其 README。端口和 Wi-Fi 地址属于本机配置，不硬编码进源码。可信局域网 HTTP 演示不等于公网部署。
 
-- 接口文档（Swagger UI）：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/api/v1/health>
+通用服务也可通过 LOWCODE_CONFIG_FILE 和 A0_CONFIG_FILE 指定两个独立私密文件；A0 支持服务端环境变量 A0_INVOKE_URL、A0_API_KEY、A0_TIMEOUT_SECONDS。APP_ACCESS_PASSWORD 控制工作区解锁，APP_ENCRYPTION_KEY 用于自定义模型配置的服务端加密，均不得提交。
 
-## 运行测试
+## 测试
 
-```powershell
-uv run pytest -v
-```
+从 backend/ 执行：
 
-测试使用独立临时库（通过 `DATABASE_URL` + `PLANNER_PROVIDER=mock` 注入），
-与本地 `data/app.db` 完全隔离。当前 6 个用例全部通过，覆盖：
+    uv run python -B -m pytest tests -q -p no:cacheprovider
 
-- 健康检查
-- 完整首条链路（创建目标 → 草案 feasible → 接受落库）
-- 拒绝草案不改变计划
-- 容量不足时返回 infeasible 且缺口大于 0
-- 过期 `base_revision` 返回 409
-- 重复接受同一草案返回冲突
+测试夹具强制使用临时数据库、测试环境和 Mock；外部协议测试使用替身，不需要真实凭证，不操作本机演示库。低代码调用器和旧 Managed 兼容测试见各目录。测试结果、真实演示已验证范围与剩余限制见[本次发布说明](../docs/handoff-round2/integration-release-20261127.md)。
 
-## 环境变量
+## 契约及保存边界
 
-见 `.env.example`。要点：
+- 当前公共契约：../docs/handoff/contracts/openapi.json，版本 1.1.0；早期 examples.json 仍是标明日期和版本的模拟示例。
+- 写操作按接口携带 base_revision 和 Idempotency-Key；版本冲突拒绝覆盖，重试不重复保存或自动重调模型。
+- 模型只提出候选。后端检查任务身份、已完成状态、剩余时长、硬截止、共享容量、来源和经验引用；用户确认后才写正式记录。
+- remaining_minutes 允许未知值 null，不能拿预计时长或实际投入时长伪造剩余量；未知剩余量先澄清。
+- 反馈与可用时间分开确认；保存反馈不会自动重排。调整候选保存时再次校验当前版本及容量。
+- 复盘区分事实、原因假设、尝试和观察。保存经验、证据程度与启用分开；补充观察不自动启用，也不证明因果。
+- 草稿删除要求显式确认及版本校验，拒绝删除正式计划；共享预算保留，关联已保存经验保留并停用。
 
-- `PLANNER_PROVIDER`：`mock`（默认）、`agentarts`（旧 Managed）或 `lowcode`（新工作流）。`lowcode` 仅读取独立 `LOWCODE_CONFIG_FILE`。
-- `AGENTARTS_ENDPOINT`：只填 HTTPS 域名，不含路径/端口，调用路径由后端拼接。
-- 真实密钥仅通过环境变量或本地 `.env` 注入，`.env` 已被忽略，绝不写入仓库。
+## 保留与兼容
 
-## 关键业务约定
+app/adapters/agentarts.py 是旧 Managed 初始规划兼容路径，只有显式配置才选中，不代表完整 A0 业务能力；暂不删除。run_lowcode_integration.py 保留为早期独立 A1、全新联调库的诊断入口；当前完整 Demo 使用 run_demo_integration.py。历史[低代码联调记录](低代码联调记录.md)保留原日期，不再作为当前功能清单。
 
-- 全局 `revision` 由 `workspace_state` 单行维护，写事务内 `+1`；
-  草案生成、拒绝、聊天不提升版本。
-- 写操作携带 `base_revision`，过期返回 409；幂等键检查先于版本冲突检查。
-- 时间取整到分钟，日期为 `YYYY-MM-DD`，时区固定 `Asia/Shanghai`。
-- `can_accept` 由后端按共享容量重算，客户端传入的 `can_accept` 无授权效力。
-- 接口字段以 `contracts/openapi.json` 为唯一规范，字段变更必须先改契约再同步代码。
-
-## 适配器边界与当前阻塞项
-
-- `AgentArtsAdapter` 已按 `agentarts/initial-planner/B后端交接.md` 实现
-  （Bearer 入站密钥、独立会话头、SSE 帧解析、60 秒总超时、主机后缀围栏），
-  但真实入站 API Key 尚未交接，**当前未实际连通，默认走 mock，不伪称已接通**。
-- 拿到密钥后：切换 `PLANNER_PROVIDER=agentarts`，重跑 normal / infeasible /
-  clarification 三类案例，再通知队长联调。
-- 初始链路幂等与演示会话门禁已在联调分支补充；设置与隐私、日历、聊天、反馈与调整等后续范围见联调记录，不代表整个后端已完成。
+迁移、测试、Mock 与真实适配器都保留。数据库、密钥、原始平台响应、日志、依赖目录、构建产物和缓存只留本地；已有响应样例只保留脱敏业务结果。

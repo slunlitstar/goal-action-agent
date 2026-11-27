@@ -7,10 +7,16 @@ from sqlalchemy.orm import Session
 from app.core.meta import envelope
 from app.db.session import get_db
 from app.schemas.common import AvailabilityPatch
-from app.schemas.goal import GoalCreate, GoalPatch
+from app.schemas.goal import GoalCreate, GoalPatch, DeleteDraftInput
 from app.services import goals as goals_service, workspace
 
 router = APIRouter(tags=["goals"])
+
+
+@router.delete("/goals/{goal_id}/draft")
+def delete_draft(goal_id: str, payload: DeleteDraftInput, db: Session = Depends(get_db)) -> dict:
+    data, revision = goals_service.delete_draft(db, goal_id, payload)
+    return envelope(data, revision=revision, provider="none")
 
 
 @router.post("/goals", status_code=201)

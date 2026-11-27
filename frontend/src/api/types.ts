@@ -70,7 +70,7 @@ export interface Task {
   goal_id: string;
   title: string;
   estimated_minutes: number;
-  remaining_minutes: number;
+  remaining_minutes: number | null;
   execution_status: ExecutionStatus;
   scheduled_date: string | null; // YYYY-MM-DD
   required: boolean;
@@ -116,6 +116,7 @@ export interface Capacity {
 }
 
 export interface PlanProposal {
+  experience_references?: {experience_id:string; title:string; application_reason:string}[];
   id: string;
   goal_id: string;
   kind: ProposalKind;
@@ -207,7 +208,7 @@ export interface ChatTurn {
   proposal_id: string | null;
   history_stored: boolean;
   /** 草案增补：对话内复盘建议卡，用于把「事实—原因—尝试」沉淀为经验。真实后端契约定稿前可能缺失。 */
-  reflection_card?: ReflectionCard | null;
+  review_result?: ReviewResponse | null;
 }
 
 export interface ChangeRecord {
@@ -263,12 +264,18 @@ export interface GoalPatch {
   deadline?: string;
 }
 
+export interface DeleteDraftInput {
+  base_revision: number;
+  confirm_delete: true;
+}
+
 export interface AvailabilityPatch {
   base_revision: number;
   days: DayBudget[];
 }
 
 export interface ProposalGenerate {
+  use_experiences?: boolean;
   base_revision: number;
   kind: ProposalKind;
   instruction?: string;
@@ -342,66 +349,44 @@ export interface ModelTestResult {
   tested_at: string;
 }
 
-// ---- 经验与复盘（草案契约：字段待后端定稿，当前仅用于 Mock 界面） ----
-
-/** 观察状态：待观察=还没试过；已观察=已有后续结果。 */
-export type ObservationStatus = 'pending' | 'observed';
-
-/** 对话内复盘建议卡：已核实事实 + 待核实原因 + 用户决定的尝试，确认后保存为经验。 */
-export interface ReflectionCard {
-  task_id: string | null;
-  /** 已核实事实 */
-  fact: string;
-  /** 待核实原因（假设），可为空 */
-  reason_hypothesis: string | null;
-  /** 用户决定的改进尝试 */
-  decision: string;
+// ---- 经验与复盘：对应后端 schemas/experience.py ----
+export type EvidenceStatus = 'pending_observation' | 'user_reported_observation';
+export type ExperienceOutcome = 'unknown' | 'effective' | 'ineffective' | 'neutral';
+export interface SourceStatement { statement: string; source_refs: string[] }
+export interface CauseHypothesis extends SourceStatement { origin: 'user_reported' | 'model_suggested' }
+export interface Trial { action: string; decision: 'suggested' | 'user_decided'; source_refs: string[] }
+export interface Review {
+  facts: SourceStatement[]; cause_hypotheses: CauseHypothesis[];
+  trial: Trial | null; observations: SourceStatement[];
 }
-
-export interface Experience {
-  id: string;
-  goal_id: string | null;
-  task_id: string | null;
-  /** 来源，如「任务反馈」「复盘对话」 */
-  source: string;
-  /** 适用情境 */
-  situation: string;
-  /** 已核实事实 */
-  fact: string;
-  /** 待核实原因（假设） */
-  reason_hypothesis: string | null;
-  /** 用户决定的改进尝试 */
-  decision: string;
-  /** 后续观察描述（待观察时说明「还没试过」） */
-  observation: string;
-  observation_status: ObservationStatus;
-  /** 停用 / 重新启用 */
-  enabled: boolean;
-  created_at: string;
-  updated_at: string;
+export interface ExperienceSuggestion {
+  title: string; applicable_when: string; lesson: string; limitations: string;
+  evidence_status: EvidenceStatus; source_refs: string[];
 }
-
-export interface ExperienceCreate {
-  goal_id: string | null;
-  task_id: string | null;
-  source: string;
-  situation: string;
-  fact: string;
-  reason_hypothesis: string | null;
-  decision: string;
-  /** 新经验默认待观察 */
-  observation_status: ObservationStatus;
-  /** 新增时可选：直接录入已观察到的结果 */
-  observation?: string;
+export interface ReviewResponse {
+  reply: string; questions: string[]; review: Review;
+  experience_suggestion: ExperienceSuggestion | null;
+  experience_references: { experience_id: string; application_reason: string }[];
 }
-
-export interface ExperiencePatch {
-  base_revision: number;
-  situation?: string;
-  fact?: string;
-  reason_hypothesis?: string | null;
-  decision?: string;
-  observation?: string;
-  observation_status?: ObservationStatus;
-  enabled?: boolean;
+export interface ReviewInput { base_revision: number; text: string; task_id?: string | null }
+export interface Experience extends Review {
+  id: string; goal_id: string | null; task_id: string | null; feedback_id: string | null;
+  title: string; situation: string; applicability: string; lesson: string; limitations: string;
+  lifecycle_status: 'confirmed' | 'inactive'; evidence_status: EvidenceStatus;
+  outcome: ExperienceOutcome; hypothesis_status: 'unverified' | 'verified' | 'rejected';
+  enabled: boolean; reference_count: number; source_refs: string[];
+  observed_at: string | null; created_at: string; updated_at: string;
+}
+export interface ExperienceCreate extends Review {
+  base_revision: number; confirm_save: true; title: string; situation: string;
+  applicability: string; lesson: string; limitations: string;
+  goal_id: string | null; task_id: string | null; source_refs: string[];
+  evidence_status: EvidenceStatus; outcome: ExperienceOutcome;
+}
+export type ExperiencePatch = Partial<Pick<Experience,
+  'title' | 'situation' | 'applicability' | 'lesson' | 'limitations' |
+  'facts' | 'cause_hypotheses' | 'trial' | 'observations' | 'source_refs' |
+  'lifecycle_status' | 'evidence_status' | 'outcome' | 'hypothesis_status' | 'enabled'>> & { base_revision: number };
+export interface ObservationInput {
+  base_revision: number; observation: string; source_refs: string[]; outcome: ExperienceOutcome;
 }

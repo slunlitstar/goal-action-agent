@@ -66,6 +66,7 @@ class PlanProposal(BaseModel):
     provider: ProposalProvider
     created_at: datetime
     applied_revision: int | None = Field(default=None, ge=0)
+    experience_references: list[dict[str, str]] = Field(default_factory=list)
 
 
 class ProposalGenerate(BaseModel):
@@ -76,6 +77,7 @@ class ProposalGenerate(BaseModel):
     base_revision: int = Field(ge=0)
     kind: ProposalKind
     instruction: str | None = Field(default=None, max_length=4000)
+    use_experiences: bool = True
 
 
 class AcceptInput(BaseModel):

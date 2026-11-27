@@ -13,12 +13,16 @@ import type {
   Experience,
   ExperienceCreate,
   ExperiencePatch,
+  ReviewInput,
+  ReviewResponse,
+  ObservationInput,
   FeedbackInput,
   FeedbackRecord,
   Goal,
   GoalCreate,
   GoalDetail,
   GoalPatch,
+  DeleteDraftInput,
   Health,
   Message,
   ModelConfig,
@@ -52,6 +56,7 @@ export interface Backend {
   createGoal(input: GoalCreate): Promise<ApiEnvelope<Goal>>;
   getGoal(goalId: string): Promise<ApiEnvelope<GoalDetail>>;
   patchGoal(goalId: string, input: GoalPatch): Promise<ApiEnvelope<GoalDetail>>;
+  deleteDraft(goalId: string, input: DeleteDraftInput): Promise<ApiEnvelope<Ack>>;
   patchAvailability(input: AvailabilityPatch): Promise<ApiEnvelope<DayBudget[]>>;
   // proposals
   generateProposal(goalId: string, input: ProposalGenerate): Promise<ApiEnvelope<PlanProposal>>;
@@ -83,7 +88,9 @@ export interface Backend {
   getExperience(id: string): Promise<ApiEnvelope<Experience>>;
   createExperience(input: ExperienceCreate): Promise<ApiEnvelope<Experience>>;
   patchExperience(id: string, input: ExperiencePatch): Promise<ApiEnvelope<Experience>>;
-  deleteExperience(id: string): Promise<ApiEnvelope<Ack>>;
+  deleteExperience(id: string, baseRevision: number): Promise<ApiEnvelope<Ack>>;
+  runReview(goalId: string, input: ReviewInput): Promise<ApiEnvelope<ReviewResponse>>;
+  addObservation(id: string, input: ObservationInput): Promise<ApiEnvelope<Experience>>;
   // 供页面展示"模拟模式"标识
   get simulated(): boolean;
   get serverToday(): string;

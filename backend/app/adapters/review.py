@@ -16,6 +16,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.adapters.a0 import A0Client
+from app.adapters.a0 import strict_object
 from app.core.config import Settings
 from app.core.errors import ExternalFailureError
 from app.schemas.experience import ReviewResponse
@@ -39,7 +40,7 @@ class ReviewAdapter:
         self._client = A0Client(settings, transport=transport)
 
     async def run_review(self, query: str, context: dict) -> dict:
-        answer = await self._client.invoke(query, context)
+        answer = await self._client.invoke(query, context, {"experience_reviewer_v1"})
         return self._parse_answer(answer)
 
     @staticmethod
@@ -49,8 +50,10 @@ class ReviewAdapter:
         if fenced:
             raw = fenced.group("body")
         try:
-            obj = json.loads(raw)
-        except json.JSONDecodeError as exc:
+            obj = strict_object(raw)
+            if set(obj) != {"reply","questions","review","experience_suggestion","experience_references"}:
+                raise ValueError()
+        except ValueError as exc:
             raise ExternalFailureError("A4 回复无法解析为单个 JSON 对象。") from exc
         try:
             return ReviewResponse.model_validate(obj).model_dump()

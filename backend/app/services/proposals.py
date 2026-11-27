@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import uuid
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from pydantic import ValidationError
 
 from app.adapters.base import InternalPlanCandidate, InternalPlannerTask
-from app.adapters.factory import get_planner
+from app.adapters.factory import get_workspace_planner
 from app.core.config import get_settings
 from app.core.errors import (
     ConflictError,
@@ -133,7 +134,10 @@ def _build_adjust_context(db: Session, goal: Goal, today: date) -> dict:
         "timezone": "Asia/Shanghai",
         "current_date": str(today),
         "workspace_revision": workspace.get_revision(db),
+        "tasks_complete": True,
+        "occupancy_scope": "other_goals_only",
         "goal": {
+            "id": goal.id,
             "title": goal.title,
             "description": goal.description,
             "deadline": str(goal.deadline),
@@ -142,16 +146,18 @@ def _build_adjust_context(db: Session, goal: Goal, today: date) -> dict:
             {
                 "date": str(row.day_date),
                 "available_minutes": row.available_minutes,
-                "existing_occupancy_minutes": other_occupancy.get(
-                    row.day_date, 0
-                ),
+                "existing_occupancy_minutes": (None if _other_unknown.get(row.day_date)
+                    else other_occupancy.get(row.day_date, 0)),
             }
             for row in budget_rows
         ],
         "tasks": [
             {
                 "id": task.id,
+                "goal_id": task.goal_id,
                 "title": task.title,
+                "required": task.required,
+                "notes": task.notes,
                 "estimated_minutes": task.estimated_minutes,
                 "remaining_minutes": task.remaining_minutes,
                 "execution_status": task.execution_status,
@@ -160,7 +166,6 @@ def _build_adjust_context(db: Session, goal: Goal, today: date) -> dict:
                 ),
             }
             for task in task_rows
-            if task.execution_status != "done"
         ],
     }
 
@@ -316,17 +321,35 @@ async def generate_proposal(
         raise NotFoundError("目标不存在。", {"goal_id": goal_id})
 
     today = server_now().date()
-    planner = get_planner(get_settings())
+    planner = get_workspace_planner(get_settings(),db)
+    from app.services.experiences import get_applicable_experiences
+    experiences = [e for e in get_applicable_experiences(db)
+                   if e["goal_id"] in (None, goal.id)] if payload.use_experiences else []
+
+    def add_experiences(context):
+        if experiences:
+            import json
+            context["experiences"] = experiences
+            context["goal"]["description"] += ("\n可供参考的用户已确认并启用经验：" +
+                json.dumps([{k:e[k] for k in ("id","title","applicability","lesson","limitations")}
+                            for e in experiences], ensure_ascii=False) +
+                "\n仅在确实适用并采用时，在 reasons 中写明[经验ID=真实编号]和采用理由；未采用不写。"
+                "经验不能覆盖任务必需内容、容量、截止日或用户要求。")
+        return context
 
     if payload.kind == "initial":
         if goal.status != "draft":
             raise ConflictError(
                 "INITIAL_PLAN_EXISTS", "目标已有正式计划，不能再次生成初始计划。"
             )
-        context = _build_context(db, goal, today)
+        context = add_experiences(_build_context(db, goal, today))
         # 等待远程模型前释放读事务
         db.rollback()
-        candidate = await planner.generate_initial_plan(context)
+        try:
+            candidate = await planner.generate_initial_plan(context)
+        finally:
+            if hasattr(planner,"aclose"):
+                await planner.aclose()
         db.expire_all()
         goals_service.check_base_revision(db, payload.base_revision)
         goal = db.get(Goal, goal_id)
@@ -352,12 +375,15 @@ async def generate_proposal(
     else:  # adjust
         if goal.status != "active":
             raise ValidationAppError("仅已确认正式计划的目标才能生成调整草案。")
-        context = _build_adjust_context(db, goal, today)
+        context = add_experiences(_build_adjust_context(db, goal, today))
         db.rollback()
         try:
             candidate = await planner.generate_adjustment_plan(context)
         except NotImplementedError:
             raise ExternalFailureError("当前适配器尚未支持调整链路。") from None
+        finally:
+            if hasattr(planner,"aclose"):
+                await planner.aclose()
         db.expire_all()
         goals_service.check_base_revision(db, payload.base_revision)
         goal = db.get(Goal, goal_id)
@@ -423,7 +449,7 @@ async def generate_proposal(
                 "调整候选存在重复任务编号，未保存草案。"
             )
         # 遗漏：整体重排必须覆盖全部未完成任务
-        if unfinished_ids - set(referenced):
+        if candidate.outcome == "feasible" and unfinished_ids - set(referenced):
             raise ExternalFailureError(
                 "调整候选遗漏了部分未完成任务，未保存草案。"
             )
@@ -435,12 +461,20 @@ async def generate_proposal(
             "summary": candidate.summary,
             "can_accept": can_accept,
             "outcome": candidate.outcome,
-            "reasons": candidate.reasons,
+            "reasons": [*candidate.reasons, *("待补充：" + q for q in candidate.questions)],
             "changes": changes,
             "capacity": capacity,
         }
 
     proposal_id = str(uuid.uuid4())
+    allowed = {e["id"]:e for e in experiences}
+    refs = {}
+    for reason in candidate.reasons:
+        for ref_id in re.findall(r"\[经验ID=([^\]]+)\]", reason):
+            if ref_id not in allowed:
+                raise ExternalFailureError("候选引用了未提供或未启用的经验。")
+            refs[ref_id] = {"experience_id":ref_id,"title":allowed[ref_id]["title"],
+                            "application_reason":reason}
     proposal_data = {
         "id": proposal_id,
         "goal_id": goal.id,
@@ -450,6 +484,7 @@ async def generate_proposal(
         "provider": planner.provider_name,
         "created_at": server_now(),
         "applied_revision": None,
+        "experience_references": list(refs.values()),
         **assembled,
     }
     try:
@@ -521,7 +556,7 @@ def _accept_adjustment(
 ) -> tuple[dict, int]:
     """接受调整草案：仅更新未完成任务日期，不创建/删除任务，不改变目标状态。"""
     current_revision = workspace.get_revision(db)
-    if payload.base_revision != current_revision:
+    if payload.base_revision != current_revision or record.base_revision != current_revision:
         raise ConflictError(
             "REVISION_CONFLICT",
             "草案版本过期，请刷新后重新生成。",
@@ -556,6 +591,8 @@ def _accept_adjustment(
         )
 
     new_revision = workspace.bump_revision(db)
+    from app.services.experiences import apply_references_on_accept
+    apply_references_on_accept(db, [r["experience_id"] for r in record.payload.get("experience_references", [])])
     db.add(
         ChangeRecord(
             goal_id=goal.id,
@@ -639,6 +676,8 @@ def accept_proposal(
         task_count += 1
 
     goal.status = "active"
+    from app.services.experiences import apply_references_on_accept
+    apply_references_on_accept(db, [r["experience_id"] for r in record.payload.get("experience_references", [])])
     new_revision = workspace.bump_revision(db)
     db.add(
         ChangeRecord(
@@ -730,10 +769,13 @@ def _adjust_capacity(
                 day_load[d] += task.remaining_minutes
 
     conflicts: list[dict] = []
-    all_days = (
-        set(day_load) | set(day_unknown)
-        | set(other_occ) | set(other_unknown)
-    )
+    all_days = set(day_load) | set(day_unknown) | {
+        d for d in set(other_occ) | set(other_unknown) if today <= d <= goal.deadline
+    }
+    for task in tasks:
+        if effective[task.id] is None:
+            conflicts.append({"code":"UNSCHEDULED_TASK", "message":"未完成任务缺少排期。",
+                              "task_ids":[task.id]})
     for day in sorted(all_days):
         ids = [tid for tid, d in effective.items() if d == day]
         if day < today or day > goal.deadline:
@@ -810,6 +852,8 @@ def patch_proposal(
             raise ValidationAppError(
                 "initial 草案仅接受 initial_tasks，且不可同时提供 adjustments。"
             )
+        if any(draft.scheduled_date is None for draft in payload.initial_tasks):
+            raise ValidationAppError("请为每个初始候选任务填写安排日期，原候选未修改。")
         internal_tasks = [
             InternalPlannerTask(
                 title=draft.title,

@@ -236,6 +236,14 @@ export function GoalNewPage() {
           onAccept={accept}
           onReject={reject}
           onEdited={setProposal}
+            onWithoutExperiences={async()=>{
+              if(!goalId) return;
+              setBusy(true);
+              try {
+                const res=await run(api.generateProposal(goalId,{base_revision:proposalRevision,kind:'initial',use_experiences:false}));
+                setProposal(res.data);setProposalRevision(res.meta.revision);
+              } catch(e){message.error(describeError(e,'重新生成失败。'));}finally{setBusy(false);}
+            }}
           acceptLabel="确认并保存计划"
         />
       )}

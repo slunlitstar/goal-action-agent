@@ -12,6 +12,7 @@ export function ProposalPreview({
   onReject,
   onEdited,
   acceptLabel = '确认并保存',
+  onWithoutExperiences,
 }: {
   proposal: PlanProposal;
   busy: boolean;
@@ -19,6 +20,7 @@ export function ProposalPreview({
   onReject?: () => void;
   onEdited?: (updated: PlanProposal) => void;
   acceptLabel?: string;
+  onWithoutExperiences?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -121,6 +123,11 @@ export function ProposalPreview({
       )}
 
       <div className={styles.actions}>
+        {(proposal.experience_references??[]).length>0&&<div>
+          <p>本次参考的经验</p>
+          {proposal.experience_references!.map(ref=><p key={ref.experience_id}>{ref.title}：{ref.application_reason}</p>)}
+          {onWithoutExperiences&&<button className="btn btn-ghost" disabled={busy} onClick={onWithoutExperiences}>不参考经验，重新生成</button>}
+        </div>}
         <button className="btn btn-primary btn-block" disabled={busy || !proposal.can_accept} onClick={onAccept}>
           {busy ? '保存中…' : acceptLabel}
         </button>

@@ -13,12 +13,16 @@ import type {
   Experience,
   ExperienceCreate,
   ExperiencePatch,
+  ReviewInput,
+  ReviewResponse,
+  ObservationInput,
   FeedbackInput,
   FeedbackRecord,
   Goal,
   GoalCreate,
   GoalDetail,
   GoalPatch,
+  DeleteDraftInput,
   Health,
   Message,
   Meta,
@@ -162,6 +166,7 @@ export class HttpBackend implements Backend {
 
   /** PATCH /goals/{id} 的 data 是 GoalDetail,不是 Goal。 */
   patchGoal(goalId: string, input: GoalPatch) { return this.patch<GoalDetail>(`/goals/${goalId}`, input); }
+  deleteDraft(goalId: string, input: DeleteDraftInput) { return this.del<Ack>(`/goals/${goalId}/draft`, input); }
 
   /** PATCH /availability 的 data 是 { days },这里摊平成 DayBudget[]。 */
   async patchAvailability(input: AvailabilityPatch) {
@@ -262,10 +267,28 @@ export class HttpBackend implements Backend {
     const res = await this.get<{ experiences: Experience[] }>(`/experiences${q}`);
     return { ...res, data: res.data.experiences };
   }
-  getExperience(id: string) { return this.get<Experience>(`/experiences/${id}`); }
-  createExperience(input: ExperienceCreate) { return this.post<Experience>('/experiences', input); }
-  patchExperience(id: string, input: ExperiencePatch) { return this.patch<Experience>(`/experiences/${id}`, input); }
-  deleteExperience(id: string) { return this.del<Ack>(`/experiences/${id}`); }
+  async getExperience(id: string) {
+    const res = await this.get<{experience: Experience}>(`/experiences/${id}`);
+    return {...res, data: res.data.experience};
+  }
+  async createExperience(input: ExperienceCreate) {
+    const res = await this.post<{experience: Experience}>('/experiences', input);
+    return {...res, data: res.data.experience};
+  }
+  async patchExperience(id: string, input: ExperiencePatch) {
+    const res = await this.patch<{experience: Experience}>(`/experiences/${id}`, input);
+    return {...res, data: res.data.experience};
+  }
+  deleteExperience(id: string, baseRevision: number) {
+    return this.del<Ack>(`/experiences/${id}?base_revision=${baseRevision}`);
+  }
+  runReview(goalId: string, input: ReviewInput) {
+    return this.post<ReviewResponse>(`/goals/${goalId}/reviews`, input);
+  }
+  async addObservation(id: string, input: ObservationInput) {
+    const res = await this.post<{experience: Experience}>(`/experiences/${id}/observations`, input);
+    return {...res, data: res.data.experience};
+  }
 }
 
 // 让 Meta 类型在打包时保持引用,避免 tree-shaking 误删(显式导出供测试用)。

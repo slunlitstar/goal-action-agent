@@ -6,6 +6,7 @@
 }
 .toolbar > :first-child {
   flex: 1;
+  min-width: 0;
 }
 
 .newBtn {
@@ -23,6 +24,13 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.expCard > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .expHead {
@@ -75,6 +83,20 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 430px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .toolbar > :first-child {
+    flex-basis: 100%;
+  }
+  .toolbar > button {
+    margin-left: auto;
+  }
 }
 
 .formMeta {

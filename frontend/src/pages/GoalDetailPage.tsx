@@ -49,7 +49,7 @@ export function GoalDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { run, revision, poke } = useApp();
-  const { message } = AntApp.useApp();
+  const { message, modal } = AntApp.useApp();
   const today = api.serverToday || new Date().toISOString().slice(0, 10);
 
   const detail = useResource(() => api.getGoal(id), [id]);
@@ -72,6 +72,19 @@ export function GoalDetailPage() {
   const goal = detail.data?.goal;
   const tasks = detail.data?.tasks ?? [];
   const availability = detail.data?.availability ?? [];
+
+  function deleteDraft() {
+    if(!goal || goal.status!=='draft' || tasks.length) return;
+    const draftId=goal.id;
+    const at=revision;
+    modal.confirm({title:'删除草稿',content:`确定删除“${goal.title}”吗？该草稿及其待确认方案、聊天会被删除，无法恢复。其他目标和共享时间预算保留；关联的已保存经验保留并停用。`,
+      okText:'删除草稿',cancelText:'取消',okButtonProps:{danger:true},onOk:async()=>{
+        try {
+          await run(api.deleteDraft(draftId,{base_revision:at,confirm_delete:true}));
+          message.success('草稿已删除');poke();navigate('/goals',{replace:true});
+        } catch(e){message.error(describeError(e,'删除失败，请刷新后重试。'));throw e;}
+      }});
+  }
 
   function openEdit() {
     if (!goal) return;
@@ -96,10 +109,10 @@ export function GoalDetailPage() {
     }
   }
 
-  async function generateProposal(kind: 'initial' | 'adjust') {
+  async function generateProposal(kind: 'initial' | 'adjust', useExperiences = true) {
     if (!goal) return;
     try {
-      const res = await run(api.generateProposal(goal.id, { base_revision: revision, kind }));
+      const res = await run(api.generateProposal(goal.id, { base_revision: revision, kind, use_experiences:useExperiences }));
       setPreview(res.data);
     } catch (e) {
       message.error(describeError(e, '生成失败,请重试。'));
@@ -205,6 +218,7 @@ export function GoalDetailPage() {
       />
 
       {goal.description && <p className={styles.desc}>{goal.description}</p>}
+      {isDraft&&<button className="btn btn-ghost" onClick={deleteDraft}>删除草稿</button>}
 
       {detail.data!.pending_proposals.length > 0 && (
         <div className={styles.pending}>
@@ -398,6 +412,7 @@ export function GoalDetailPage() {
               onAccept={acceptPreview}
               onReject={rejectPreview}
               onEdited={setPreview}
+                onWithoutExperiences={()=>void generateProposal(preview.kind,false)}
             />
           </div>
         </div>

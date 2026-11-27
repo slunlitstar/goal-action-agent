@@ -66,7 +66,7 @@ class CustomChatAdapter(PlannerAdapter):
         self._endpoint = f"{self._base_url}/chat/completions"
         if transport is None:
             # 从完整 base_url 取主机名
-            host = httpx.URL(f"https://placeholder{self._base_url}").host or ""
+            host = httpx.URL(self._base_url).host or ""
             transport = CheckedHTTPSTransport(host, verified_ips)
         self._client = httpx.AsyncClient(
             transport=transport,
@@ -148,9 +148,16 @@ class CustomChatAdapter(PlannerAdapter):
         prompt = json.dumps(
             {
                 "instruction": "请基于以下 context 输出符合内部计划 JSON 结构的候选。",
+                "schema": InternalPlanCandidate.model_json_schema(),
                 "context": context,
             },
             ensure_ascii=False,
         )
         text, _ = await self.chat_completion_text(prompt)
+        return self._parse_candidate(text)
+
+    async def generate_adjustment_plan(self, context: dict) -> InternalPlanCandidate:
+        prompt=json.dumps({"instruction":"仅改变全部未完成任务的日期，保留真实 task_id；未知量需澄清。输出指定 JSON Schema。",
+            "schema":InternalPlanCandidate.model_json_schema(),"context":context},ensure_ascii=False)
+        text,_=await self.chat_completion_text(prompt)
         return self._parse_candidate(text)

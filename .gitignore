@@ -9,3 +9,19 @@
 /docs/*
 !/docs/handoff/
 !/docs/handoff-round2/
+
+# Local credentials, databases, responses and generated artifacts never belong in releases.
+.private/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.log

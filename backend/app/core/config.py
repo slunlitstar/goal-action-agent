@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -57,6 +58,19 @@ class Settings:
         self.a0_api_key: str = os.getenv("A0_API_KEY", "").strip()
         self.a0_invoke_mode: str = os.getenv("A0_INVOKE_MODE", "published").strip()
         self.a0_timeout_seconds: int = int(os.getenv("A0_TIMEOUT_SECONDS", "60"))
+        self.a0_max_response_bytes: int = 8 * 1024 * 1024
+        # A separate private file avoids copying credentials into source or browser config.
+        self.a0_config_file = os.getenv("A0_CONFIG_FILE", "").strip()
+        if self.a0_config_file:
+            try:
+                values = json.loads(Path(self.a0_config_file).read_text(encoding="utf-8-sig"))
+                self.a0_invoke_url = values["invoke_url"]
+                self.a0_api_key = values["api_key"]
+                self.a0_timeout_seconds = int(values.get("timeout_seconds", 120))
+                self.a0_max_response_bytes = int(values.get("max_response_bytes", 8388608))
+            except (OSError, ValueError, KeyError, TypeError):
+                from app.core.errors import NotConfiguredError
+                raise NotConfiguredError("A0 私密配置文件缺失或格式错误。") from None
 
     @property
     def is_production(self) -> bool:

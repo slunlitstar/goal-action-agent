@@ -377,7 +377,7 @@ def test_export_structure_without_secrets(client) -> None:
     r = client.get(f"{API}/workspace/export")
     assert r.status_code == 200, r.text
     data = r.json()
-    assert data["schema_version"] == "1.0.0"
+    assert data["schema_version"] == "1.1.0"
     assert data["timezone"] == "Asia/Shanghai"
     assert len(data["goals"]) == 1
     assert len(data["tasks"]) == 6

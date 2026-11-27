@@ -39,7 +39,7 @@ export function FeedbackModal({
     if (open && task) {
       const previous = task.execution_status !== 'todo' ? task.execution_status : 'done';
       setStatus(previous);
-      setRemaining(previous === 'partial' && task.remaining_minutes > 0 ? String(task.remaining_minutes) : '');
+      setRemaining(previous === 'partial' && task.remaining_minutes != null && task.remaining_minutes > 0 ? String(task.remaining_minutes) : '');
       setSpent('');
       setNote('');
       setCorrection(false);

@@ -1,7 +1,7 @@
 """目标服务：创建、列表、详情与共享预算 upsert。"""
 from __future__ import annotations
 
-from sqlalchemy import select, update
+from sqlalchemy import select, update, delete
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, ValidationAppError
@@ -15,7 +15,7 @@ from app.db.models import (
     WorkspaceState,
 )
 from app.schemas.common import AvailabilityPatch
-from app.schemas.goal import GoalCreate, GoalPatch
+from app.schemas.goal import GoalCreate, GoalPatch, DeleteDraftInput
 from app.services import workspace
 from app.services.serializers import (
     availability_to_dict,
@@ -23,6 +23,32 @@ from app.services.serializers import (
     proposal_summary_to_dict,
     task_to_dict,
 )
+
+
+def delete_draft(db: Session, goal_id: str, payload: DeleteDraftInput) -> tuple[dict, int]:
+    """Delete only an unaccepted draft; shared budgets and saved experiences survive."""
+    from app.db.models import Message, Experience, FeedbackRecord
+    check_base_revision(db, payload.base_revision)
+    goal = db.get(Goal, goal_id)
+    if goal is None:
+        raise NotFoundError("草稿不存在。")
+    if (goal.status != "draft"
+            or db.scalar(select(Task.id).where(Task.goal_id == goal_id).limit(1))
+            or db.scalar(select(PlanProposal.id).where(PlanProposal.goal_id == goal_id,
+                                                       PlanProposal.status == "accepted").limit(1))
+            or db.scalar(select(FeedbackRecord.id).where(FeedbackRecord.goal_id == goal_id).limit(1))):
+        raise ConflictError("DRAFT_DELETE_FORBIDDEN", "已有正式计划或执行记录，不能作为草稿删除。")
+    # Explicitly clean dependent draft rows; do not rely on SQLite FK settings.
+    db.execute(delete(Message).where(Message.goal_id == goal_id))
+    db.execute(delete(ChangeRecord).where(ChangeRecord.goal_id == goal_id))
+    db.execute(delete(PlanProposal).where(PlanProposal.goal_id == goal_id))
+    # Detached goal-scoped experience must not become an enabled global rule.
+    db.execute(update(Experience).where(Experience.goal_id == goal_id).values(
+        goal_id=None, enabled=False, lifecycle_status="inactive"))
+    db.execute(delete(Goal).where(Goal.id == goal_id))
+    revision = workspace.bump_revision(db)
+    db.commit()
+    return {"ok": True, "message": "草稿已删除，共享时间预算和已保存经验保留。"}, revision
 
 
 def check_base_revision(db: Session, base_revision: int) -> None:

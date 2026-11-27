@@ -1,330 +1,123 @@
 import { useState } from 'react';
 import { App as AntApp, Modal, Select, Spin, Switch } from 'antd';
-import { PlusOutlined, RightOutlined, DeleteOutlined } from '@ant-design/icons';
-import {
-  api,
-  describeError,
-  monthDay,
-  type Experience,
-  type ObservationStatus,
-} from '../api';
+import { PlusOutlined } from '@ant-design/icons';
+import { api, describeError, monthDay, type Experience, type ExperienceOutcome } from '../api';
 import { useApp } from '../store/AppContext';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge } from '../components/widgets';
 import { PillTabs } from '../components/PillTabs';
-import { EmptyIllustration } from '../components/Illustrations';
 import styles from './ExperiencePage.module.css';
 
-type Filter = 'all' | ObservationStatus;
-
-const STATUS_LABEL: Record<ObservationStatus, string> = {
-  pending: '待观察',
-  observed: '已观察',
-};
-
-/** 经验卡：展示来源、观察状态与已核实事实。 */
-function ExperienceCard({ exp, onOpen }: { exp: Experience; onOpen: (e: Experience) => void }) {
-  return (
-    <button className={`${styles.expCard} card pressable`} onClick={() => onOpen(exp)}>
-      <div className={styles.expHead}>
-        <span className={`chip ${styles.sourceChip}`}>{exp.source}</span>
-        <span className={`chip ${exp.observation_status === 'observed' ? styles.observedChip : styles.pendingChip}`}>
-          {STATUS_LABEL[exp.observation_status]}
-        </span>
-        {!exp.enabled && <span className={`chip ${styles.offChip}`}>已停用</span>}
-        <RightOutlined className={styles.chevron} />
-      </div>
-      <p className={styles.expFact}>{exp.fact}</p>
-      {exp.decision && <p className={styles.expDecision}>尝试：{exp.decision}</p>}
-      <p className={styles.expMeta}>
-        {exp.situation ? `适用：${exp.situation} · ` : ''}
-        更新 {monthDay(exp.updated_at.slice(0, 10))}
-      </p>
-    </button>
-  );
-}
+const OUTCOMES = {unknown:'暂时看不出效果',effective:'本次有帮助',ineffective:'本次没有帮助',neutral:'没有明显变化'};
 
 export function ExperiencePage() {
   const { run, revision, poke } = useApp();
   const { message, modal } = AntApp.useApp();
-  const { data: list, loading, error, reload } = useResource(() => api.listExperiences(), []);
-  const [filter, setFilter] = useState<Filter>('all');
+  const resource = useResource(() => api.listExperiences(), []);
+  const [filter,setFilter] = useState('all');
+  const [editing,setEditing] = useState<Experience|null>(null);
+  const [base,setBase] = useState(0);
+  const [open,setOpen] = useState(false);
+  const [title,setTitle] = useState('');
+  const [situation,setSituation] = useState('');
+  const [applicability,setApplicability] = useState('');
+  const [lesson,setLesson] = useState('');
+  const [limitations,setLimitations] = useState('');
+  const [observation,setObservation] = useState('');
+  const [outcome,setOutcome] = useState<ExperienceOutcome>('unknown');
+  const [busy,setBusy] = useState(false);
 
-  // 编辑/新建表单状态：editing 为 null 表示新建。
-  const [editing, setEditing] = useState<Experience | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [situation, setSituation] = useState('');
-  const [fact, setFact] = useState('');
-  const [reason, setReason] = useState('');
-  const [decision, setDecision] = useState('');
-  const [observation, setObservation] = useState('');
-  const [obsStatus, setObsStatus] = useState<ObservationStatus>('pending');
-  const [enabled, setEnabled] = useState(true);
-  const [busy, setBusy] = useState(false);
-
-  function openNew() {
-    setEditing(null);
-    setSituation('');
-    setFact('');
-    setReason('');
-    setDecision('');
-    setObservation('');
-    setObsStatus('pending');
-    setEnabled(true);
-    setFormOpen(true);
+  function show(exp:Experience|null) {
+    setEditing(exp);setBase(revision);setTitle(exp?.title??'');
+    setSituation(exp?.situation??'');setApplicability(exp?.applicability??'');
+    setLesson(exp?.lesson??'');setLimitations(exp?.limitations??'');
+    setObservation('');setOutcome('unknown');setOpen(true);
   }
-
-  function openEdit(exp: Experience) {
-    setEditing(exp);
-    setSituation(exp.situation);
-    setFact(exp.fact);
-    setReason(exp.reason_hypothesis ?? '');
-    setDecision(exp.decision);
-    setObservation(exp.observation);
-    setObsStatus(exp.observation_status);
-    setEnabled(exp.enabled);
-    setFormOpen(true);
-  }
-
-  function closeForm() {
-    if (busy) return;
-    setFormOpen(false);
-  }
-
   async function save() {
-    if (!fact.trim() || !decision.trim()) {
-      message.warning('请至少填写「已核实事实」和「改进尝试」。');
-      return;
-    }
-    if (obsStatus === 'observed' && !observation.trim()) {
-      message.warning('已观察时请补充一句后续观察。');
-      return;
+    if(!title.trim()||!applicability.trim()||!lesson.trim()) {
+      message.warning('请填写标题、适用情境和方法。');return;
     }
     setBusy(true);
     try {
-      if (editing) {
-        await run(
-          api.patchExperience(editing.id, {
-            base_revision: revision,
-            situation: situation.trim(),
-            fact: fact.trim(),
-            reason_hypothesis: reason.trim() ? reason.trim() : null,
-            decision: decision.trim(),
-            observation: observation.trim(),
-            observation_status: obsStatus,
-            enabled,
-          }),
-        );
-      } else {
-        await run(
-          api.createExperience({
-            goal_id: null,
-            task_id: null,
-            source: '手动记录',
-            situation: situation.trim(),
-            fact: fact.trim(),
-            reason_hypothesis: reason.trim() ? reason.trim() : null,
-            decision: decision.trim(),
-            observation_status: obsStatus,
-            observation: observation.trim(),
-          }),
-        );
-      }
-      message.success(editing ? '已保存' : '已记录');
-      setFormOpen(false);
-      poke();
-      reload();
-    } catch (e) {
-      message.error(describeError(e, '保存失败,请重试。'));
-    } finally {
-      setBusy(false);
-    }
+      const data={title:title.trim(),situation:situation.trim(),applicability:applicability.trim(),
+        lesson:lesson.trim(),limitations:limitations.trim()};
+      if(editing) await run(api.patchExperience(editing.id,{...data,base_revision:base}));
+      else await run(api.createExperience({...data,base_revision:base,confirm_save:true,
+        goal_id:null,task_id:null,facts:[],cause_hypotheses:[],trial:null,observations:[],
+        source_refs:['query'],evidence_status:'pending_observation',outcome:'unknown'}));
+      message.success('已保存，启用需单独确认');setOpen(false);poke();
+    } catch(e) {message.error(describeError(e,'保存失败。'));} finally {setBusy(false);}
   }
-
-  function remove(exp: Experience) {
-    modal.confirm({
-      title: '删除经验',
-      content: `确定删除这条经验吗？删除后不可恢复。`,
-      okText: '删除',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        await run(api.deleteExperience(exp.id));
-        message.success('已删除');
-        setFormOpen(false);
-        poke();
-        reload();
-      },
-    });
+  async function toggle(exp:Experience,enabled:boolean) {
+    setBusy(true);
+    try {
+      await run(api.patchExperience(exp.id,{base_revision:revision,enabled,
+        lifecycle_status:enabled?'confirmed':'inactive'}));poke();message.success(enabled?'已启用':'已停用');
+    } catch(e) {message.error(describeError(e,'操作失败。'));} finally {setBusy(false);}
   }
-
-  const experiences = list ?? [];
-  const filtered = filter === 'all' ? experiences : experiences.filter((e) => e.observation_status === filter);
-
-  return (
-    <div className="screen">
-      <PageHeader
-        title="经验"
-        sub="把做事的体会沉淀下来，下次规划时参考"
-        right={api.simulated ? <SimulatedBadge /> : undefined}
-      />
-
-      <div className={styles.toolbar}>
-        <PillTabs
-          block
-          ariaLabel="经验筛选"
-          options={[
-            { label: '全部', value: 'all' },
-            { label: '待观察', value: 'pending' },
-            { label: '已观察', value: 'observed' },
-          ]}
-          value={filter}
-          onChange={(v) => setFilter(v as Filter)}
-        />
-        <button className={`btn btn-primary ${styles.newBtn}`} onClick={openNew}>
-          <PlusOutlined /> 记一条
-        </button>
-      </div>
-
-      {loading && (
-        <div className="center-spin">
-          <Spin />
-        </div>
-      )}
-
-      {!loading && error && (
-        <div className="empty-box">
-          <p>{error}</p>
-          <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={reload}>
-            重试
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && filtered.length === 0 && (
-        <div className="empty-box">
-          <div className="ill">
-            <EmptyIllustration kind="chat" />
-          </div>
-          <p>还没有经验。完成一件事后去「交流」里聊聊，或手动记一条。</p>
-        </div>
-      )}
-
-      {!loading && !error && filtered.length > 0 && (
-        <div className="list-gap">
-          {filtered.map((e) => (
-            <ExperienceCard key={e.id} exp={e} onOpen={openEdit} />
-          ))}
-        </div>
-      )}
-
-      <Modal open={formOpen} onCancel={closeForm} title={editing ? '经验详情' : '记一条经验'} footer={null} centered>
-        <div className={styles.form}>
-          {editing && (
-            <div className={styles.formMeta}>
-              <span className={`chip ${styles.sourceChip}`}>{editing.source}</span>
-              <span className="field-hint">更新 {monthDay(editing.updated_at.slice(0, 10))}</span>
-            </div>
-          )}
-
-          <div className="field">
-            <label className="label" htmlFor="exp-situation">适用情境</label>
-            <input
-              id="exp-situation"
-              className="input"
-              placeholder="什么情况下适用，如「时间被挤占时」"
-              value={situation}
-              onChange={(e) => setSituation(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="exp-fact">已核实事实</label>
-            <textarea
-              id="exp-fact"
-              className="input"
-              rows={2}
-              placeholder="确实发生了、可验证的事"
-              value={fact}
-              onChange={(e) => setFact(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="exp-reason">待核实原因（可选）</label>
-            <textarea
-              id="exp-reason"
-              className="input"
-              rows={2}
-              placeholder="可能的原因，还没完全确认"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="exp-decision">改进尝试</label>
-            <textarea
-              id="exp-decision"
-              className="input"
-              rows={2}
-              placeholder="决定下次怎么做"
-              value={decision}
-              onChange={(e) => setDecision(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="exp-status">观察状态</label>
-            <Select
-              id="exp-status"
-              style={{ width: '100%' }}
-              value={obsStatus}
-              onChange={(v) => setObsStatus(v)}
-              options={[
-                { label: '待观察（还没试过）', value: 'pending' },
-                { label: '已观察（有结果了）', value: 'observed' },
-              ]}
-            />
-          </div>
-
-          <div className="field">
-            <label className="label" htmlFor="exp-observation">
-              后续观察{obsStatus === 'observed' ? '' : '（可选）'}
-            </label>
-            <textarea
-              id="exp-observation"
-              className="input"
-              rows={2}
-              placeholder={obsStatus === 'observed' ? '试过后发生了什么' : '还没试过可留空'}
-              value={observation}
-              onChange={(e) => setObservation(e.target.value)}
-            />
-          </div>
-
-          {editing && (
-            <div className={styles.toggleRow}>
-              <span className="label">启用</span>
-              <Switch checked={enabled} onChange={setEnabled} />
-            </div>
-          )}
-
-          <div className={styles.formBtns}>
-            {editing && (
-              <button className={`btn btn-ghost ${styles.delBtn}`} onClick={() => remove(editing)}>
-                <DeleteOutlined /> 删除
-              </button>
-            )}
-            <button
-              className={`btn btn-primary ${styles.saveBtn}`}
-              disabled={busy}
-              onClick={save}
-            >
-              {busy ? '保存中…' : '保存'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+  function remove(exp:Experience) {
+    const at=revision;
+    modal.confirm({title:'删除经验',content:'删除后不可恢复，之后的规划不会再参考这条经验。',
+      okText:'删除',cancelText:'取消',okButtonProps:{danger:true},onOk:async()=>{
+        try {await run(api.deleteExperience(exp.id,at));setOpen(false);poke();message.success('已删除');}
+        catch(e){message.error(describeError(e,'删除失败。'));}
+      }});
+  }
+  async function observe() {
+    if(!editing||!observation.trim()) return;
+    setBusy(true);
+    try {
+      const res=await run(api.addObservation(editing.id,{base_revision:base,
+        observation:observation.trim(),outcome,source_refs:['query']}));
+      setEditing(res.data);setBase(res.meta.revision);setObservation('');poke();
+      message.success('已补充观察，未自动启用或核实原因');
+    } catch(e){message.error(describeError(e,'补充失败。'));}finally{setBusy(false);}
+  }
+  const list=(resource.data??[]).filter(e=>filter==='all'||e.evidence_status===filter);
+  return <div className="screen">
+    <PageHeader title="经验" sub="记录方法和实际观察，启用后可供后续规划参考"
+      right={api.simulated?<SimulatedBadge/>:undefined}/>
+    <div className={styles.toolbar}>
+      <PillTabs block ariaLabel="经验筛选" options={[{label:'全部',value:'all'},
+        {label:'待观察',value:'pending_observation'},{label:'已有观察',value:'user_reported_observation'}]}
+        value={filter} onChange={setFilter}/>
+      <button className="btn btn-primary" onClick={()=>show(null)}><PlusOutlined/> 记一条</button>
     </div>
-  );
+    {resource.loading&&<Spin/>}
+    {resource.error&&<p role="alert">{resource.error}<button className="btn" onClick={resource.reload}>重试</button></p>}
+    {!resource.loading&&!resource.error&&!list.length&&<p className="empty-box">还没有经验，可去交流页选择复盘，或手动记一条。</p>}
+    <div className="list-gap">{list.map(exp=><div className={`${styles.expCard} card`} key={exp.id}>
+      <button className="btn btn-ghost" onClick={()=>show(exp)}>{exp.title}</button>
+      <p>{exp.evidence_status==='pending_observation'?'待观察':'已有用户报告的观察'} · {exp.enabled?'已启用':'未启用'}</p>
+      <p>适用：{exp.applicability}</p><p>{exp.lesson}</p>
+      <p className={styles.expMeta}>{exp.limitations} · 更新 {monthDay(exp.updated_at.slice(0,10))}</p>
+      <label>用于后续参考 <Switch checked={exp.enabled} disabled={busy}
+        onChange={v=>void toggle(exp,v)}/></label>
+    </div>)}</div>
+    <Modal open={open} onCancel={()=>!busy&&setOpen(false)} title={editing?'经验详情':'记一条经验'} footer={null} centered>
+      <div className={styles.form}>
+        <label className="field">标题<input className="input" aria-label="经验标题" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label className="field">当时的情境<textarea className="input" value={situation} onChange={e=>setSituation(e.target.value)}/></label>
+        <label className="field">什么情况下适用<textarea className="input" aria-label="适用情境" value={applicability} onChange={e=>setApplicability(e.target.value)}/></label>
+        <label className="field">方法<textarea className="input" aria-label="经验方法" value={lesson} onChange={e=>setLesson(e.target.value)}/></label>
+        <label className="field">效果与限制<textarea className="input" value={limitations} onChange={e=>setLimitations(e.target.value)}/></label>
+        {editing&&<>
+          <p>事实与用户报告</p>{editing.facts.map((f,i)=><p key={i}>{f.statement}（来源：{f.source_refs.join('、')}）</p>)}
+          {editing.cause_hypotheses.map((h,i)=><p key={i}>可能原因（{h.origin==='user_reported'?'用户提出':'模型建议'}）：{h.statement}</p>)}
+          {editing.trial&&<p>{editing.trial.decision==='user_decided'?'用户决定':'建议尝试'}：{editing.trial.action}</p>}
+          <p>已有观察</p>{editing.observations.map((o,i)=><p key={i}>{o.statement}</p>)}
+          <p>来源：{editing.source_refs.join('、')} · 规划引用次数：{editing.reference_count}</p>
+          <label>补充一次观察<textarea className="input" aria-label="补充观察" value={observation} onChange={e=>setObservation(e.target.value)}/></label>
+          <Select aria-label="本次效果" value={outcome} onChange={setOutcome}
+            options={Object.entries(OUTCOMES).map(([value,label])=>({value,label}))}/>
+          <button className="btn btn-ghost" disabled={busy||!observation.trim()} onClick={()=>void observe()}>保存本次观察</button>
+          <p>一次观察不能证明长期有效，保存观察不会自动启用。</p>
+        </>}
+        <div className={styles.formBtns}>
+          {editing&&<button className="btn btn-ghost" disabled={busy} onClick={()=>remove(editing)}>删除</button>}
+          <button className="btn btn-primary" disabled={busy} onClick={()=>void save()}>{busy?'保存中…':'确认保存'}</button>
+        </div>
+      </div>
+    </Modal>
+  </div>;
 }

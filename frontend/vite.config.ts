@@ -10,7 +10,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: process.env.APP_API_TARGET || 'http://127.0.0.1:8000',
         // Keep Host aligned with the browser's Origin for backend CSRF checks.
         changeOrigin: false,
       },

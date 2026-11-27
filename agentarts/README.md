@@ -1,6 +1,8 @@
 # AgentArts配置与验证
 
-[lowcode-initial-planner](lowcode-initial-planner/README.md)：新的任务型低代码初始规划工作流。专用DeepSeek模型服务已接入，三个真实工作流API分支验证通过；提供独立Python调用器及[B接入说明](lowcode-initial-planner/API接入与B交接.md)。联调分支已验证正常分支真实页面生成、确认保存和刷新读回；多Agent协作待验证。
+2026-11-27 当前入口：初始规划使用独立低代码 A1 调用器；普通交流、A2 反馈、A3 调整及 A4 复盘通过 [A0 发布 API](phase2/a0-api/README.md) 接入。业务确认保存与数据库校验由后端负责。当前集成与验证边界见[发布说明](../docs/handoff-round2/integration-release-20261127.md)。下列带日期的交接和验证记录保留原时间口径，不代表最新待办。
+
+[lowcode-initial-planner](lowcode-initial-planner/README.md)：任务型低代码初始规划工作流及当前后端实际依赖的 Python 调用器；保留独立协议校验和无网络测试，不可当作废弃材料删除。
 
 [第二阶段启动与最小协作](phase2/启动核对与最小协作方案.md)：以80c9927为基线，列明可复用配置、A0–A4职责、确认边界、最小协作关口及B/C依赖。
 

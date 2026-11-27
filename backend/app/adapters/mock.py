@@ -73,12 +73,12 @@ class MockAdapter(PlannerAdapter):
         self, context: dict
     ) -> InternalPlanCandidate:
         """确定性调整：按真实编号把未完成任务顺延重排，保持任务身份与总量。"""
-        existing_tasks = context.get("tasks", [])
+        existing_tasks = [t for t in context.get("tasks", []) if t["execution_status"] != "done"]
         availability = context.get("availability", [])
 
         # 剩余量未知（None）：无法可靠重排，返回需澄清，不假设为 0 或满量
         unknown = [t for t in existing_tasks if t["remaining_minutes"] is None]
-        if unknown:
+        if unknown or any(d["existing_occupancy_minutes"] is None for d in availability):
             return InternalPlanCandidate(
                 outcome="needs_clarification",
                 summary="存在剩余量未知的任务，暂时无法给出可接受的调整。",

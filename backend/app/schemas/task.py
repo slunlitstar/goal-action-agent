@@ -18,7 +18,7 @@ class Task(BaseModel):
     goal_id: str
     title: str = Field(min_length=1, max_length=200)
     estimated_minutes: int = Field(ge=1, le=1440)
-    remaining_minutes: int = Field(ge=0, le=1440)
+    remaining_minutes: int | None = Field(ge=0, le=1440)
     execution_status: ExecutionStatus
     scheduled_date: date | None
     required: bool

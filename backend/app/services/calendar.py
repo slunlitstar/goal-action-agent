@@ -76,7 +76,8 @@ def get_calendar(
             "available_minutes": available,
             "workspace_planned_remaining_minutes": planned,
             "tasks": visible,
-            "has_capacity_conflict": planned > available,
+            "has_capacity_conflict": planned > available or any(
+                t.execution_status != "done" and t.remaining_minutes is None for t in day_tasks),
         })
 
     # 未排期任务（scheduled_date 为 None），同样受 goal_id 过滤

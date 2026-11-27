@@ -15,7 +15,8 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError, ValidationAppError
+from app.core.errors import NotFoundError, ValidationAppError, NotConfiguredError
+from app.core.config import get_settings
 from app.core.meta import server_now
 from app.db.models import Goal, Message, Task
 from app.schemas.message import ChatInput
@@ -191,7 +192,7 @@ def _understand(text: str, task: Task | None) -> dict:
     }
 
 
-def send_message(
+async def send_message(
     db: Session, goal_id: str, payload: ChatInput
 ) -> dict:
     """处理一轮聊天，返回 ChatTurn；按留存开关决定是否持久化正文。"""
@@ -199,8 +200,46 @@ def send_message(
     if goal is None:
         raise NotFoundError("目标不存在。", {"goal_id": goal_id})
 
+    from app.services import goals as goals_service, workspace
+    goals_service.check_base_revision(db, payload.base_revision)
     task = _resolve_task(db, goal_id, payload.task_id)
-    turn = _understand(payload.text, task)
+    cfg = get_settings()
+    preferences = ensure_app_settings(db)
+    custom = preferences.model_source == "custom"
+    if cfg.is_mock and not custom:
+        turn = _understand(payload.text, task)
+    else:
+        from app.adapters.roles import understand
+        from app.services.experiences import build_review_context
+        from app.services.proposals import _build_adjust_context
+        context = _build_adjust_context(db, goal, server_now().date())
+        context["selected_task_id"] = payload.task_id
+        context.update({k: v for k, v in build_review_context(db, goal_id, None).items()
+                        if k in ("sources", "experiences")})
+        if preferences.store_conversation_history:
+            rows = db.scalars(select(Message).where(Message.goal_id == goal_id)
+                .order_by(Message.created_at.desc()).limit(12)).all()
+            context["conversation_history"] = [{"role": r.role, "content": r.content}
+                                                for r in reversed(rows)]
+        if custom:
+            import json
+            from app.adapters.factory import get_workspace_planner
+            from app.adapters.roles import ConversationResult, parse_understanding
+            adapter=get_workspace_planner(cfg,db)
+            db.rollback()
+            try:
+                raw,_=await adapter.chat_completion_text(json.dumps({
+                    "instruction":"理解聊天与进度；只生成待确认建议，不保存、不虚构实际投入或原因。",
+                    "query":payload.text,"context":context,"schema":ConversationResult.model_json_schema()},ensure_ascii=False))
+                turn=parse_understanding(raw,context)
+            finally:
+                await adapter.aclose()
+        else:
+            db.rollback()
+            turn = await understand(cfg, payload.text, context)
+        db.expire_all()
+        goals_service.check_base_revision(db, payload.base_revision)
+        turn["proposal_id"] = None
 
     settings_row = ensure_app_settings(db)
     store = settings_row.store_conversation_history
@@ -223,4 +262,6 @@ def send_message(
         db.add_all([user_msg, assistant_msg])
         db.commit()  # 聊天不提升 revision
 
+    turn["_provider"]="custom" if custom else ("mock" if cfg.is_mock else "agentarts")
+    turn["_simulated"]=cfg.is_mock and not custom
     return turn

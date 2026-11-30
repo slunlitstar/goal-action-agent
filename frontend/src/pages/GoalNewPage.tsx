@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Spin, Switch } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { addDays, api, diffDays, describeError, toDateStr, type DayBudget, type PlanProposal } from '../api';
+import { addDays, api, diffDays, describeError, toDateStr, type DayBudget } from '../api';
 import { useApp } from '../store/AppContext';
-import { ProposalPreview } from '../components/ProposalPreview';
+import { DateField } from '../components/DateField';
 import { Sparkle } from '../components/Illustrations';
 import styles from './GoalNewPage.module.css';
 
@@ -34,11 +34,7 @@ export function GoalNewPage() {
   const [dailyMinutes, setDailyMinutes] = useState(draft?.dailyMinutes || '60');
   const [replaceBudget, setReplaceBudget] = useState(draft?.replaceBudget ?? true);
 
-  const [step, setStep] = useState<'form' | 'generating' | 'preview'>('form');
-  const [goalId, setGoalId] = useState<string | null>(null);
-  const [proposal, setProposal] = useState<PlanProposal | null>(null);
-  const [proposalRevision, setProposalRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<'form' | 'generating'>('form');
 
   // 表单随时存草稿,离开页面再回来（或误触返回）不用重填。
   useEffect(() => {
@@ -84,7 +80,6 @@ export function GoalNewPage() {
         }),
       );
       createdGoalId = created.data.id;
-      setGoalId(createdGoalId);
       sessionStorage.removeItem(DRAFT_KEY);
       const prop = await run(
         api.generateProposal(created.data.id, {
@@ -92,10 +87,11 @@ export function GoalNewPage() {
           kind: 'initial',
         }),
       );
-      setGoalId(created.data.id);
-      setProposal(prop.data);
-      setProposalRevision(prop.meta.revision);
-      setStep('preview');
+      // 第 2、3 步（编辑每日计划 / 预览计划）在独立整页里完成，不再用底部抽屉。
+      navigate(`/goals/${created.data.id}/plan?proposal=${prop.data.id}`, {
+        replace: true,
+        viewTransition: true,
+      });
     } catch (e) {
       message.error(describeError(e, '生成计划失败,请重试。'));
       // The goal is already persisted. Retry from its detail page instead of
@@ -105,44 +101,21 @@ export function GoalNewPage() {
     }
   }
 
-  async function accept() {
-    if (!proposal || !goalId) return;
-    setBusy(true);
-    try {
-      await run(api.acceptProposal(proposal.id, { base_revision: proposalRevision }));
-      message.success('计划已保存,开始行动吧');
-      navigate(`/goals/${goalId}`, { replace: true, viewTransition: true });
-    } catch (e) {
-      message.error(describeError(e, '确认失败,请重试。'));
-      setBusy(false);
-    }
-  }
-
-  async function reject() {
-    if (!proposal) return;
-    setBusy(true);
-    try {
-      await run(api.rejectProposal(proposal.id, { reason: '用户放弃该草案' }));
-      navigate('/goals', { replace: true, viewTransition: true });
-    } catch (e) {
-      message.error(describeError(e, '操作失败。'));
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="screen">
       <header className={styles.top}>
-        <button className={styles.back} onClick={() => (step === 'form' ? navigate(-1) : setStep('form'))} aria-label="返回">
+        <button className={styles.back} onClick={() => navigate(-1)} aria-label="返回">
           <ArrowLeftOutlined />
         </button>
         <h1 className={styles.heading}>新建目标</h1>
       </header>
 
       <div className={styles.steps}>
-        <span className={`${styles.step} ${step === 'form' || step === 'generating' ? styles.stepActive : ''}`}>1 目标信息</span>
+        <span className={`${styles.step} ${styles.stepActive}`}>1 目标信息</span>
         <span className={styles.stepLine} />
-        <span className={`${styles.step} ${step === 'preview' ? styles.stepActive : ''}`}>2 计划预览</span>
+        <span className={styles.step}>2 编辑每日计划</span>
+        <span className={styles.stepLine} />
+        <span className={styles.step}>3 预览计划</span>
       </div>
 
       {step === 'form' && (
@@ -179,14 +152,7 @@ export function GoalNewPage() {
             <label className="label" htmlFor="goal-deadline">
               截止日期 <span style={{ color: 'var(--pink)' }}>*</span>
             </label>
-            <input
-              id="goal-deadline"
-              className="input"
-              type="date"
-              min={today}
-              value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
-            />
+            <DateField id="goal-deadline" value={deadline} onChange={setDeadline} min={today} ariaLabel="截止日期" />
           </div>
 
           <div className="field">
@@ -227,25 +193,6 @@ export function GoalNewPage() {
           <Spin size="large" />
           <p className={styles.generatingText}>正在拆分任务、排期…</p>
         </div>
-      )}
-
-      {step === 'preview' && proposal && (
-        <ProposalPreview
-          proposal={proposal}
-          busy={busy}
-          onAccept={accept}
-          onReject={reject}
-          onEdited={setProposal}
-            onWithoutExperiences={async()=>{
-              if(!goalId) return;
-              setBusy(true);
-              try {
-                const res=await run(api.generateProposal(goalId,{base_revision:proposalRevision,kind:'initial',use_experiences:false}));
-                setProposal(res.data);setProposalRevision(res.meta.revision);
-              } catch(e){message.error(describeError(e,'重新生成失败。'));}finally{setBusy(false);}
-            }}
-          acceptLabel="确认并保存计划"
-        />
       )}
     </div>
   );

@@ -8,13 +8,18 @@ import './styles/global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider, App as AntApp } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import dayjs from 'dayjs';
+import 'dayjs/locale/zh-cn';
 import { RouterProvider } from 'react-router-dom';
 import { theme } from './lib/theme';
 import { router } from './App';
 
+dayjs.locale('zh-cn');
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfigProvider theme={theme}>
+    <ConfigProvider theme={theme} locale={zhCN}>
       <AntApp>
         <RouterProvider router={router} />
       </AntApp>

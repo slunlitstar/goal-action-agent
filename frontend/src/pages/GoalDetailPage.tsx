@@ -16,7 +16,6 @@ import {
   weekdayLabel,
   type ChangeAction,
   type ChangeRecord,
-  type PlanProposal,
   type Task,
 } from '../api';
 import { useApp } from '../store/AppContext';
@@ -24,9 +23,9 @@ import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge, StatusChip } from '../components/widgets';
 import { PillTabs } from '../components/PillTabs';
 import { EmptyIllustration } from '../components/Illustrations';
+import { DateField } from '../components/DateField';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { AvailabilityEditor } from '../components/AvailabilityEditor';
-import { ProposalPreview } from '../components/ProposalPreview';
 import { CalendarPanel } from '../components/CalendarPanel';
 import styles from './GoalDetailPage.module.css';
 
@@ -60,8 +59,6 @@ export function GoalDetailPage() {
   const [adjustPrompt, setAdjustPrompt] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
-  const [preview, setPreview] = useState<PlanProposal | null>(null);
-  const [previewBusy, setPreviewBusy] = useState(false);
 
   // 编辑表单
   const [editTitle, setEditTitle] = useState('');
@@ -78,7 +75,7 @@ export function GoalDetailPage() {
     const draftId=goal.id;
     const at=revision;
     modal.confirm({title:'删除草稿',content:`确定删除“${goal.title}”吗？该草稿及其待确认方案、聊天会被删除，无法恢复。其他目标和共享时间预算保留；关联的已保存经验保留并停用。`,
-      okText:'删除草稿',cancelText:'取消',okButtonProps:{danger:true},onOk:async()=>{
+      okText:'删除草稿',cancelText:'取消',centered:true,okButtonProps:{danger:true},onOk:async()=>{
         try {
           await run(api.deleteDraft(draftId,{base_revision:at,confirm_delete:true}));
           message.success('草稿已删除');poke();navigate('/goals',{replace:true});
@@ -113,48 +110,16 @@ export function GoalDetailPage() {
     if (!goal) return;
     try {
       const res = await run(api.generateProposal(goal.id, { base_revision: revision, kind, use_experiences:useExperiences }));
-      setPreview(res.data);
+      // 预览/编辑统一走独立整页，避免底部抽屉被固定导航遮挡。
+      navigate(`/goals/${goal.id}/plan?proposal=${res.data.id}`, { viewTransition: true });
     } catch (e) {
       message.error(describeError(e, '生成失败,请重试。'));
     }
   }
 
-  async function openSummaryProposal(summaryId: string) {
-    try {
-      const res = await run(api.getProposal(summaryId));
-      setPreview(res.data);
-    } catch (e) {
-      message.error(describeError(e, '加载草案失败。'));
-    }
-  }
-
-  async function acceptPreview() {
-    if (!preview) return;
-    setPreviewBusy(true);
-    try {
-      await run(api.acceptProposal(preview.id, { base_revision: revision }));
-      message.success('计划已保存');
-      setPreview(null);
-      poke();
-    } catch (e) {
-      message.error(describeError(e, '确认失败,请重试。'));
-    } finally {
-      setPreviewBusy(false);
-    }
-  }
-
-  async function rejectPreview() {
-    if (!preview) return;
-    setPreviewBusy(true);
-    try {
-      await run(api.rejectProposal(preview.id, { reason: '用户放弃该草案' }));
-      setPreview(null);
-      poke();
-    } catch (e) {
-      message.error(describeError(e, '操作失败。'));
-    } finally {
-      setPreviewBusy(false);
-    }
+  function openSummaryProposal(summaryId: string) {
+    if (!goal) return;
+    navigate(`/goals/${goal.id}/plan?proposal=${summaryId}`, { viewTransition: true });
   }
 
   const sortedTasks = [...tasks].sort((a, b) => {
@@ -389,34 +354,13 @@ export function GoalDetailPage() {
           </div>
           <div className="field">
             <label className="label" htmlFor="edit-deadline">截止日期</label>
-            <input id="edit-deadline" className="input" type="date" value={editDeadline} onChange={(e) => setEditDeadline(e.target.value)} />
+            <DateField id="edit-deadline" value={editDeadline} onChange={setEditDeadline} min={api.serverToday || undefined} ariaLabel="截止日期" />
           </div>
           <button className="btn btn-primary btn-block" disabled={editBusy || !editTitle.trim()} onClick={saveEdit}>
             {editBusy ? '保存中…' : '保存'}
           </button>
         </div>
       </Modal>
-
-      {preview && (
-        <div className={styles.overlay} role="dialog" aria-modal="true">
-          <div className={styles.overlayPanel}>
-            <div className={styles.overlayHead}>
-              <h2 className={styles.overlayTitle}>{preview.kind === 'initial' ? '初始计划预览' : '调整方案预览'}</h2>
-              <button className={styles.overlayClose} onClick={() => setPreview(null)} aria-label="关闭">
-                ×
-              </button>
-            </div>
-            <ProposalPreview
-              proposal={preview}
-              busy={previewBusy}
-              onAccept={acceptPreview}
-              onReject={rejectPreview}
-              onEdited={setPreview}
-                onWithoutExperiences={()=>void generateProposal(preview.kind,false)}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

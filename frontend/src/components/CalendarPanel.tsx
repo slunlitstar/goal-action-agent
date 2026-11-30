@@ -11,6 +11,7 @@ import {
   type CalendarDay,
 } from '../api';
 import { useResource } from '../lib/useResource';
+import { DateField } from './DateField';
 import { PillTabs } from './PillTabs';
 import { StatusChip } from './widgets';
 import styles from './CalendarPanel.module.css';
@@ -161,24 +162,14 @@ export function CalendarPanel({ goalId, today }: { goalId: string; today: string
 
       {view === 'range' && (
         <div className={styles.rangeRow}>
-          <label className={styles.rangeField}>
+          <div className={styles.rangeField}>
             <span className={styles.rangeLabel}>开始</span>
-            <input
-              className="input"
-              type="date"
-              value={rangeFrom}
-              onChange={(e) => setRangeFrom(e.target.value)}
-            />
-          </label>
-          <label className={styles.rangeField}>
+            <DateField value={rangeFrom} onChange={setRangeFrom} ariaLabel="开始日期" />
+          </div>
+          <div className={styles.rangeField}>
             <span className={styles.rangeLabel}>结束</span>
-            <input
-              className="input"
-              type="date"
-              value={rangeTo}
-              onChange={(e) => setRangeTo(e.target.value)}
-            />
-          </label>
+            <DateField value={rangeTo} onChange={setRangeTo} ariaLabel="结束日期" />
+          </div>
         </div>
       )}
 

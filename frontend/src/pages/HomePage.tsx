@@ -119,7 +119,7 @@ export function HomePage() {
               <h2 className="section-title">待确认</h2>
               <div className="list-gap">
                 {dash.pending_proposals.map((p) => (
-                  <Link viewTransition key={p.id} to={`/goals/${p.goal_id}`} className={`${styles.proposal} card pressable`}>
+                  <Link viewTransition key={p.id} to={`/goals/${p.goal_id}/plan?proposal=${p.id}`} className={`${styles.proposal} card pressable`}>
                     <span className={`chip ${p.can_accept ? styles.okChip : styles.badChip}`}>
                       {p.kind === 'initial' ? '初始计划' : '调整方案'}
                     </span>

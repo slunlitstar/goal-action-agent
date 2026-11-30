@@ -14,6 +14,16 @@
   z-index: 30;
   /* 页面转场时底栏保持不动;页签切换本身不走转场,滑块才能真滑 */
   view-transition-name: bottom-nav;
+  transition:
+    transform 220ms cubic-bezier(0.32, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+/* 输入法弹出时整条底栏滑出屏幕、让键盘直接盖住这里 */
+.navHidden {
+  transform: translateX(-50%) translateY(140%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* 跟随激活项滑动的药丸底。绝对定位，靠 transform 平移，避免每帧重排 */

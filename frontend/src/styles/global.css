@@ -59,6 +59,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* 触屏点按不再出现系统蓝色高亮块;键盘焦点仍由 :focus-visible 提供 */
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -114,11 +116,13 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* 键盘焦点:清晰可见,尊重系统配色 */
-:focus-visible {
-  outline: 3px solid var(--sky);
-  outline-offset: 2px;
-  border-radius: 6px;
+/* 键盘焦点:仅在鼠标/键盘等精确指针设备上画框,触屏点按不画蓝框 */
+@media (hover: hover) and (pointer: fine) {
+  :focus-visible {
+    outline: 3px solid var(--sky);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
 
 ::selection {

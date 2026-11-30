@@ -30,7 +30,40 @@ export function BottomNav() {
   const navRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [box, setBox] = useState<Box | null>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const index = activeIndex(pathname);
+
+  // 输入法弹出时把底栏藏起来：否则浏览器会把布局视口压缩，底栏被顶到键盘上方浮着。
+  // 这里用焦点判断，WebView 与移动浏览器行为一致；日期选择器是 readOnly，不会误触。
+  useEffect(() => {
+    const editable = (el: Element | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      if (el.isContentEditable) return true;
+      if (el.tagName === 'TEXTAREA') return !(el as HTMLTextAreaElement).readOnly;
+      if (el.tagName === 'INPUT') {
+        const input = el as HTMLInputElement;
+        if (input.readOnly) return false;
+        const noKeyboard = ['button', 'checkbox', 'radio', 'file', 'color', 'range', 'submit', 'reset', 'image'];
+        return !noKeyboard.includes(input.type);
+      }
+      return false;
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (editable(event.target as Element)) setKeyboardOpen(true);
+    };
+    const onFocusOut = () => {
+      // 焦点可能只是从一个输入框跳到另一个，稍等再判断。
+      window.setTimeout(() => {
+        if (!editable(document.activeElement)) setKeyboardOpen(false);
+      }, 80);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
 
   // 量出当前激活项在底栏里的位置，滑块据此平移。用 rect 相减，避开 padding / 缩放的歧义。
   const measure = () => {
@@ -53,7 +86,12 @@ export function BottomNav() {
   });
 
   return (
-    <nav ref={navRef} className={styles.nav} aria-label="主导航">
+    <nav
+      ref={navRef}
+      className={`${styles.nav} ${keyboardOpen ? styles.navHidden : ''}`}
+      aria-label="主导航"
+      aria-hidden={keyboardOpen || undefined}
+    >
       <span
         className={styles.slider}
         aria-hidden="true"

@@ -9,6 +9,7 @@ import type {
   ChangeRecord,
   ChatInput,
   ChatTurn,
+  Capacity,
   ClearInput,
   Dashboard,
   DayBudget,
@@ -42,6 +43,7 @@ import type {
   SettingsPatch,
   Task,
   TaskChange,
+  ValidationConflict,
   WorkspaceSettings,
 } from './types';
 import { ApiError } from './errors';
@@ -343,16 +345,8 @@ export class MockBackend implements Backend {
     this.requireAuth();
     this.checkRevision(input.base_revision);
 
-    // 单目标演示:新建目标时清空上一个目标及其任务,预算按开关替换或合并。
-    const previous = this.goals[0];
-    if (previous) {
-      this.goals = [];
-      this.tasks = this.tasks.filter((t) => t.goal_id !== previous.id);
-      this.messages = this.messages.filter((m) => m.goal_id !== previous.id);
-      this.changes = this.changes.filter((c) => c.goal_id !== previous.id);
-      this.feedbacks = [];
-    }
-
+    // 多目标并存:与后端 create_goal 一致,新建目标不影响已有目标及其任务。
+    // 每日预算是工作区共享的,按开关整体替换或逐日合并。
     if (input.replace_existing_budget) {
       this.availability = input.available_minutes_by_date.map((d) => ({ ...d }));
     } else {
@@ -475,6 +469,83 @@ export class MockBackend implements Backend {
     const deficit = Math.max(0, required - available);
     const conflicts = this.schedule(tasks, days).conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] }));
     return { required_remaining_minutes: required, available_minutes: available, deficit_minutes: deficit, conflicts };
+  }
+
+  /** 按任务自带日期核对容量（不重排）:与后端 _assemble_payload 的口径一致。 */
+  private capacityOfFixedDates(tasks: Task[], days: DayBudget[], goalId: string): Capacity {
+    const budget = new Map(days.map((d) => [d.date, d.available_minutes]));
+    // 其他目标在该日的确定占用（本目标待重排,先释放）
+    const occupancy = new Map<string, number>();
+    for (const t of this.tasks) {
+      if (t.goal_id === goalId || t.execution_status === 'done') continue;
+      if (!t.scheduled_date || t.remaining_minutes === null) continue;
+      occupancy.set(t.scheduled_date, (occupancy.get(t.scheduled_date) ?? 0) + t.remaining_minutes);
+    }
+
+    const load = new Map<string, number>();
+    const conflicts: ValidationConflict[] = [];
+    for (const t of tasks) {
+      const minutes = t.remaining_minutes ?? t.estimated_minutes;
+      if (!t.scheduled_date) continue;
+      if (!budget.has(t.scheduled_date)) {
+        conflicts.push({
+          code: 'DATE_OUT_OF_RANGE',
+          message: `日期 ${t.scheduled_date} 超出当前日期到截止日的范围。`,
+          task_ids: [t.id],
+          date: t.scheduled_date,
+        });
+        continue;
+      }
+      load.set(t.scheduled_date, (load.get(t.scheduled_date) ?? 0) + minutes);
+    }
+    for (const [date, minutes] of load) {
+      const cap = budget.get(date) ?? 0;
+      const used = occupancy.get(date) ?? 0;
+      if (minutes + used > cap) {
+        conflicts.push({
+          code: 'DAILY_CAPACITY_EXCEEDED',
+          message: `日期 ${date} 排期 ${minutes + used} 分钟,超过预算 ${cap} 分钟。`,
+          task_ids: tasks.filter((t) => t.scheduled_date === date).map((t) => t.id),
+          date,
+        });
+      }
+    }
+
+    const required = tasks.reduce((s, t) => s + (t.remaining_minutes ?? t.estimated_minutes), 0);
+    const available = [...budget.entries()].reduce(
+      (s, [date, cap]) => s + Math.max(0, cap - (occupancy.get(date) ?? 0)),
+      0,
+    );
+    return {
+      required_remaining_minutes: required,
+      available_minutes: available,
+      deficit_minutes: Math.max(0, required - available),
+      conflicts,
+    };
+  }
+
+  /** 调整草案:在现有未完成任务上套用日期覆盖后核对容量。 */
+  private adjustCapacityOf(
+    overrides: Map<string, string | null>,
+    days: DayBudget[],
+    goalId: string,
+  ): Capacity {
+    const shifted = this.tasks
+      .filter((t) => t.goal_id === goalId && t.execution_status !== 'done')
+      .map((t) => (overrides.has(t.id) ? { ...t, scheduled_date: overrides.get(t.id) ?? null } : t));
+    const capacity = this.capacityOfFixedDates(shifted, days, goalId);
+    const missing = shifted.filter((t) => !t.scheduled_date);
+    if (missing.length) {
+      capacity.conflicts = [
+        ...capacity.conflicts,
+        {
+          code: 'UNSCHEDULED_TASK',
+          message: `有 ${missing.length} 个任务还没有安排日期。`,
+          task_ids: missing.map((t) => t.id),
+        },
+      ];
+    }
+    return capacity;
   }
 
   private buildInitialProposal(goal: Goal, baseRevision: number): PlanProposal {
@@ -632,12 +703,28 @@ export class MockBackend implements Backend {
     this.checkRevision(input.base_revision);
     const p = this.proposals.find((x) => x.id === proposalId);
     if (!p) this.fail(404, 'PROPOSAL_NOT_FOUND', '草案不存在。');
-    if (input.initial_tasks && p.kind === 'initial') {
-      const days = this.sortDays(this.availability.filter((d) => d.date >= this.today()));
+    if (p.status !== 'pending') this.fail(409, 'PROPOSAL_NOT_PENDING', '草案已处理，无法编辑。');
+    const goal = this.goals.find((g) => g.id === p.goal_id);
+    if (!goal) this.fail(404, 'GOAL_NOT_FOUND', '目标不存在。');
+    const days = this.sortDays(
+      this.availability.filter((d) => d.date >= this.today() && d.date <= goal.deadline),
+    );
+
+    if (p.kind === 'initial') {
+      if (!input.initial_tasks || input.adjustments) {
+        this.fail(
+          422,
+          'VALIDATION_ERROR',
+          'initial 草案仅接受 initial_tasks，且不可同时提供 adjustments。',
+        );
+      }
+      if (input.initial_tasks.some((d) => !d.scheduled_date)) {
+        this.fail(422, 'VALIDATION_ERROR', '请为每个初始候选任务填写安排日期，原候选未修改。');
+      }
       const drafts: Task[] = input.initial_tasks.map((d, i) => ({
         id: `draft-${i}-${newId().slice(0, 8)}`,
         goal_id: p.goal_id,
-        title: d.title,
+        title: d.title.trim(),
         estimated_minutes: d.estimated_minutes,
         remaining_minutes: d.estimated_minutes,
         execution_status: 'todo' as const,
@@ -645,21 +732,59 @@ export class MockBackend implements Backend {
         required: d.required,
         notes: d.notes,
       }));
-      const { scheduled, conflicts } = this.schedule(drafts, days);
-      p.changes = scheduled.map((after) => ({ operation: 'create' as const, task_id: after.id, before: null, after, reason: '按修改后的任务拆分。' }));
-      const required = scheduled.reduce((s, t) => s + (t.remaining_minutes??0), 0);
-      const available = days.reduce((s, d) => s + d.available_minutes, 0);
-      p.capacity = {
-        required_remaining_minutes: required,
-        available_minutes: available,
-        deficit_minutes: Math.max(0, required - available),
-        conflicts: conflicts.map((message) => ({ code: 'DAILY_CAPACITY_EXCEEDED', message, task_ids: [] })),
-      };
-      p.can_accept = conflicts.length === 0;
-      p.outcome = conflicts.length === 0 ? 'feasible' : 'infeasible';
-      p.reasons = conflicts.length ? conflicts : ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'];
-      const goal = this.goals.find((g) => g.id === p.goal_id);
-      p.summary = `计划把「${goal?.title ?? '目标'}」拆成 ${scheduled.length} 个任务,合计约 ${required} 分钟,在 ${goal?.deadline ?? ''} 前完成。`;
+      // 用户手改的日期要保留：这里只按给定日期核对容量，不重新贪心排期，
+      // 与后端 _assemble_payload 的口径一致。
+      const capacity = this.capacityOfFixedDates(drafts, days, p.goal_id);
+      p.changes = drafts.map((after) => ({
+        operation: 'create' as const,
+        task_id: after.id,
+        before: null,
+        after,
+        reason: '按修改后的任务拆分。',
+      }));
+      p.capacity = capacity;
+      p.can_accept =
+        drafts.length > 0 && capacity.deficit_minutes === 0 && capacity.conflicts.length === 0;
+      p.outcome = p.can_accept ? 'feasible' : 'infeasible';
+      p.reasons = capacity.conflicts.length
+        ? capacity.conflicts.map((c) => c.message)
+        : ['每个任务都不超过当天的可用时间,可以按这个节奏推进。'];
+      p.summary = `计划把「${goal.title}」拆成 ${drafts.length} 个任务,合计约 ${capacity.required_remaining_minutes} 分钟,在 ${goal.deadline} 前完成。`;
+    } else {
+      if (!input.adjustments || input.initial_tasks) {
+        this.fail(
+          422,
+          'VALIDATION_ERROR',
+          'adjust 草案仅接受 adjustments，且不可同时提供 initial_tasks。',
+        );
+      }
+      const changes: TaskChange[] = [];
+      const overrides = new Map<string, string | null>();
+      for (const adjustment of input.adjustments) {
+        const before = this.tasks.find((t) => t.id === adjustment.task_id);
+        if (!before || before.goal_id !== p.goal_id) {
+          this.fail(404, 'TASK_NOT_FOUND', '调整任务不存在。');
+        }
+        if (before.execution_status === 'done') {
+          this.fail(409, 'DONE_PROTECTED', '不能调整已完成任务。');
+        }
+        changes.push({
+          operation: 'update' as const,
+          task_id: before.id,
+          before,
+          after: { ...before, scheduled_date: adjustment.scheduled_date },
+          reason: '调整排期',
+        });
+        overrides.set(before.id, adjustment.scheduled_date);
+      }
+      const capacity = this.adjustCapacityOf(overrides, days, p.goal_id);
+      p.changes = changes;
+      p.capacity = capacity;
+      p.can_accept = capacity.conflicts.length === 0;
+      p.outcome = p.can_accept ? 'feasible' : 'infeasible';
+      p.reasons = capacity.conflicts.length
+        ? capacity.conflicts.map((c) => c.message)
+        : ['调整后的排期均在每日预算内。'];
     }
     return this.wrap(p);
   }

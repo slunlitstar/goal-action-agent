@@ -1,0 +1,112 @@
+.wrap {
+  display: block;
+  width: 100%;
+}
+
+.wrap :global(.ant-picker) {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  transition: border-color 0.12s ease;
+}
+
+.wrap :global(.ant-picker:hover) {
+  border-color: var(--line);
+}
+
+.wrap :global(.ant-picker-focused) {
+  border-color: var(--sage-deep);
+  box-shadow: none;
+}
+
+.wrap :global(.ant-picker-input > input) {
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--ink);
+}
+
+.wrap :global(.ant-picker-suffix) {
+  color: var(--ink-faint);
+}
+
+/* 移动端：把 antd 的浮层日历改成底部抽屉，不再贴着输入框乱飘 */
+@media (max-width: 640px) {
+  :global(.datefield-popup) {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    transform: none !important;
+    padding: 0 !important;
+    border-radius: 22px 22px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -10px 34px rgba(70, 35, 59, 0.18);
+  }
+
+  :global(.datefield-popup .ant-picker-panel-container) {
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    background: var(--surface);
+  }
+
+  :global(.datefield-popup .ant-picker-panel) {
+    width: 100%;
+  }
+
+  :global(.datefield-popup .ant-picker-header) {
+    padding: 8px 12px;
+  }
+
+  :global(.datefield-popup .ant-picker-content) {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  :global(.datefield-popup .ant-picker-content th),
+  :global(.datefield-popup .ant-picker-content td) {
+    min-width: 0;
+  }
+
+  :global(.datefield-popup .ant-picker-cell-inner) {
+    min-width: 34px;
+    height: 34px;
+    line-height: 34px;
+  }
+
+  :global(.datefield-popup .ant-picker-footer) {
+    border-top: 1px solid var(--line);
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  :global(.datefield-popup .ant-picker-footer-extra) {
+    text-align: left;
+  }
+
+  :global(.datefield-popup .ant-picker-ok) {
+    margin-left: auto;
+  }
+
+  :global(.datefield-popup .ant-picker-ok .ant-btn) {
+    min-width: 84px;
+    height: 40px;
+    border-radius: 999px;
+    border: none;
+    color: #fff;
+    background: #6e8b84;
+    font-weight: 600;
+  }
+
+  :global(.datefield-popup .ant-picker-ok .ant-btn:not(:disabled):hover) {
+    color: #fff;
+    background: #5f7c75;
+  }
+}

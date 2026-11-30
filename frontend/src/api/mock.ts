@@ -2044,12 +2044,18 @@ export class MockBackend implements Backend {
       }
     }
 
+    if (input.feedback_id) {
+      if (!this.feedbacks.some((f) => f.id === input.feedback_id)) {
+        fail(404, 'NOT_FOUND', '关联反馈不存在。', { feedback_id: input.feedback_id });
+      }
+    }
+
     const stamp = this.stamp();
     const experience: Experience = {
       id: newId(),
       goal_id: input.goal_id ?? null,
       task_id: input.task_id ?? null,
-      feedback_id: null,
+      feedback_id: input.feedback_id ?? null,
       title: input.title,
       situation: input.situation,
       applicability: input.applicability,

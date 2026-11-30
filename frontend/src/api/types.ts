@@ -385,7 +385,7 @@ export interface Experience extends Review {
 export interface ExperienceCreate extends Review {
   base_revision: number; confirm_save: true; title: string; situation: string;
   applicability: string; lesson: string; limitations: string;
-  goal_id: string | null; task_id: string | null; source_refs: string[];
+  goal_id: string | null; task_id: string | null; feedback_id?: string | null; source_refs: string[];
   evidence_status: EvidenceStatus; outcome: ExperienceOutcome;
 }
 export type ExperiencePatch = Partial<Pick<Experience,

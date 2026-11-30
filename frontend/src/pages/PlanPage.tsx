@@ -12,6 +12,7 @@ import {
   type DayBudget,
   type Goal,
   type PlanProposal,
+  type Task,
   type TaskChange,
 } from '../api';
 import { useApp } from '../store/AppContext';
@@ -47,6 +48,8 @@ export function PlanPage() {
   const [goal, setGoal] = useState<Goal | null>(null);
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [days, setDays] = useState<DayBudget[]>([]);
+  const [ownTasks, setOwnTasks] = useState<Task[]>([]);
+  const [plannedByDate, setPlannedByDate] = useState<Record<string, number>>({});
   const [step, setStep] = useState<'edit' | 'preview'>('edit');
   const [rows, setRows] = useState<Row[]>([]);
   const [adjustDates, setAdjustDates] = useState<Record<string, string>>({});
@@ -92,11 +95,25 @@ export function PlanPage() {
         const pending = detail.data.pending_proposals;
         const picked = (proposalParam && pending.find((p) => p.id === proposalParam)) || pending[0];
         setGoal(detail.data.goal);
+        setOwnTasks(detail.data.tasks ?? []);
         setDays(
           detail.data.availability
             .filter((d) => d.date >= today && d.date <= detail.data.goal.deadline)
             .sort((a, b) => a.date.localeCompare(b.date)),
         );
+        // 工作区里其他目标已占用的分钟数，用于把「可用预算」算成真正还能用的量。
+        try {
+          const cal = await run(api.getCalendar(id, today, detail.data.goal.deadline));
+          if (alive) {
+            const planned: Record<string, number> = {};
+            cal.data.days.forEach((d) => {
+              planned[d.date] = d.workspace_planned_remaining_minutes;
+            });
+            setPlannedByDate(planned);
+          }
+        } catch {
+          if (alive) setPlannedByDate({});
+        }
         if (!picked) {
           setProposal(null);
           return;
@@ -120,12 +137,26 @@ export function PlanPage() {
     proposal && !isInitial ? proposal.changes.filter((c) => c.operation === 'update') : [];
 
   const capacity = useMemo(() => {
-    const available = days.reduce((s, d) => s + d.available_minutes, 0);
+    // 与后端一致：可用预算 = Σ 每天 max(0, 预算 − 其他目标占用)；
+    // 本目标自己的未完成任务在重新排期时会被释放，所以先减掉自己的部分。
+    const available = days.reduce((sum, d) => {
+      const planned = plannedByDate[d.date] ?? 0;
+      const own = ownTasks
+        .filter(
+          (t) =>
+            t.goal_id === goal?.id &&
+            t.execution_status !== 'done' &&
+            t.scheduled_date === d.date,
+        )
+        .reduce((s, t) => s + (t.remaining_minutes ?? 0), 0);
+      const occupied = Math.max(0, planned - own);
+      return sum + Math.max(0, d.available_minutes - occupied);
+    }, 0);
     const required = isInitial
       ? rows.reduce((s, r) => s + (Number(r.estimated_minutes) || 0), 0)
       : adjustChanges.reduce((s, c) => s + (c.after.remaining_minutes ?? c.after.estimated_minutes), 0);
     return { required, available, deficit: Math.max(0, required - available) };
-  }, [days, isInitial, rows, adjustChanges]);
+  }, [days, plannedByDate, ownTasks, goal, isInitial, rows, adjustChanges]);
 
   function patchRow(key: string, part: Partial<Row>) {
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...part } : r)));

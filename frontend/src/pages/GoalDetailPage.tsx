@@ -35,6 +35,11 @@ const ACTION_LABEL: Record<ChangeAction, string> = {
   feedback_saved: '任务进展',
   goal_edited: '目标编辑',
   budget_edited: '预算调整',
+  experience_saved: '经验记录',
+  experience_updated: '经验更新',
+  experience_observed: '观察补充',
+  experience_deleted: '经验删除',
+  settings_changed: '设置变更',
 };
 
 function fmtTime(iso: string): string {

@@ -15,7 +15,12 @@ export type ChangeAction =
   | 'adjustment_accepted'
   | 'feedback_saved'
   | 'goal_edited'
-  | 'budget_edited';
+  | 'budget_edited'
+  | 'experience_saved'
+  | 'experience_updated'
+  | 'experience_observed'
+  | 'experience_deleted'
+  | 'settings_changed';
 
 export interface Meta {
   request_id: string;

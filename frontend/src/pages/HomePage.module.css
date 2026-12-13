@@ -68,6 +68,15 @@
   margin-top: 24px;
 }
 
+.emptyPlanLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--pink-deep);
+  font-weight: 600;
+}
+
 .expEntry {
   display: flex;
   align-items: center;

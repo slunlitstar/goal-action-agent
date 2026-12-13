@@ -1,24 +1,47 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Spin } from 'antd';
 import { RightOutlined, PlusOutlined } from '@ant-design/icons';
-import { api, minutesLabel, monthDay, weekdayLabel, type Task } from '../api';
+import { api, DAY_MS, minutesLabel, monthDay, weekdayLabel, type Task } from '../api';
 import { useResource } from '../lib/useResource';
 import { PageHeader, SimulatedBadge, StatusChip } from '../components/widgets';
 import { EmptyIllustration, HeroIllustration } from '../components/Illustrations';
 import { FeedbackModal } from '../components/FeedbackModal';
 import styles from './HomePage.module.css';
 
+function currentGreeting() {
+  const now = new Date();
+  const hour = now.getHours();
+  const localDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY_MS;
+  const alternate = localDay % 2 !== 0;
+  if (hour >= 5 && hour < 11) return alternate ? '早呀，开工啦' : '早上好';
+  if (hour >= 11 && hour < 14) return alternate ? '午安呀' : '中午好';
+  if (hour >= 14 && hour < 18) return alternate ? '下午好，慢慢来' : '下午好';
+  return '今天辛苦啦';
+}
+
 export function HomePage() {
   const { data: dash, loading, error, reload } = useResource(() => api.getDashboard(), []);
   const [feedbackTask, setFeedbackTask] = useState<Task | null>(null);
+  const [greeting, setGreeting] = useState(currentGreeting);
+
+  useEffect(() => {
+    const refreshGreeting = () => setGreeting(currentGreeting());
+    const timer = window.setInterval(refreshGreeting, 60_000);
+    document.addEventListener('visibilitychange', refreshGreeting);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshGreeting);
+    };
+  }, []);
 
   const activeGoal = dash?.goals.find((g) => g.status === 'active') ?? dash?.goals[0];
+  const draftGoal = activeGoal?.status === 'draft' ? activeGoal : null;
 
   return (
     <div className="screen">
       <PageHeader
-        title="你好呀"
+        title={greeting}
         sub={dash ? `${monthDay(dash.today)} · ${weekdayLabel(dash.today)}` : undefined}
         right={dash?.default_provider_simulated ? <SimulatedBadge /> : undefined}
       />
@@ -79,7 +102,14 @@ export function HomePage() {
                 <div className="ill">
                   <EmptyIllustration kind="task" />
                 </div>
-                <p>今天没有安排任务,好好休息一下吧。</p>
+                <p>今天还没有安排。</p>
+                <Link
+                  viewTransition
+                  to={draftGoal ? `/goals/${draftGoal.id}` : '/goals/new'}
+                  className={styles.emptyPlanLink}
+                >
+                  {draftGoal ? '继续制定计划' : '制定计划'} <RightOutlined />
+                </Link>
               </div>
             ) : (
               <div className="list-gap">

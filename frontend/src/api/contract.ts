@@ -36,6 +36,8 @@ import type {
   RejectInput,
   SessionState,
   SettingsPatch,
+  Task,
+  TaskPatch,
   WorkspaceSettings,
 } from './types';
 
@@ -64,7 +66,8 @@ export interface Backend {
   patchProposal(proposalId: string, input: ProposalPatch): Promise<ApiEnvelope<PlanProposal>>;
   acceptProposal(proposalId: string, input: AcceptInput): Promise<ApiEnvelope<PlanProposal>>;
   rejectProposal(proposalId: string, input: RejectInput): Promise<ApiEnvelope<PlanProposal>>;
-  // feedback
+  // tasks & feedback
+  patchTask(taskId: string, input: TaskPatch): Promise<ApiEnvelope<Task>>;
   saveFeedback(taskId: string, input: FeedbackInput): Promise<ApiEnvelope<FeedbackRecord>>;
   // chat
   listMessages(goalId: string): Promise<ApiEnvelope<Message[]> & { store_conversation_history: boolean }>;

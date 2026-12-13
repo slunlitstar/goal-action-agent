@@ -1,4 +1,4 @@
-"""任务相关模型：Task、TaskDraft、TaskChange。"""
+"""任务相关模型。"""
 from __future__ import annotations
 
 from datetime import date
@@ -35,6 +35,13 @@ class TaskDraft(BaseModel):
     scheduled_date: date | None
     required: bool
     notes: str = Field(default="", max_length=2000)
+
+
+class TaskPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    base_revision: int = Field(ge=0)
+    title: str = Field(min_length=1, max_length=200)
 
 
 class TaskChange(BaseModel):

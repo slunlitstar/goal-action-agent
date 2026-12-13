@@ -169,6 +169,50 @@ def test_patch_availability_duplicate_date_rejected(client: TestClient) -> None:
 
 # ---------------- 任务反馈 ----------------
 
+def test_rename_saved_task_preserves_progress_and_feedback(client: TestClient) -> None:
+    goal_id, tasks = _active_plan(client)
+    task_id = tasks[0]["id"]
+    feedback = _feedback(
+        client, task_id, 2, execution_status="partial", remaining_minutes=10,
+        spent_minutes=20, note="已复习前半部分",
+    )
+    assert feedback.status_code == 200, feedback.text
+    before = feedback.json()["data"]["task"]
+
+    renamed = client.patch(f"{API}/tasks/{task_id}", json={
+        "base_revision": 3, "title": "  复习 Unit 2 错词  ",
+    })
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["meta"]["revision"] == 4
+    expected = {**before, "title": "复习 Unit 2 错词"}
+    assert renamed.json()["data"] == expected
+    detail = client.get(f"{API}/goals/{goal_id}").json()["data"]
+    assert next(task for task in detail["tasks"] if task["id"] == task_id) == expected
+    export = client.get(f"{API}/workspace/export").json()
+    assert feedback.json()["data"]["feedback"] in export["feedback"]
+    changes = client.get(f"{API}/goals/{goal_id}/changes").json()["data"]["changes"]
+    assert any(record["action"] == "task_edited" and record["revision"] == 4 for record in changes)
+
+
+def test_rename_completed_task_and_reject_stale_edit(client: TestClient) -> None:
+    _, tasks = _active_plan(client)
+    task_id = tasks[0]["id"]
+    assert _feedback(client, task_id, 2, execution_status="done").status_code == 200
+    path = f"{API}/tasks/{task_id}"
+
+    stale = client.patch(path, json={"base_revision": 2, "title": "过期修改"})
+    assert stale.status_code == 409
+    blank = client.patch(path, json={"base_revision": 3, "title": "  "})
+    assert blank.status_code == 422
+    renamed = client.patch(path, json={"base_revision": 3, "title": "已做的复习"})
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["data"]["execution_status"] == "done"
+    assert renamed.json()["data"]["remaining_minutes"] == 0
+    unchanged = client.patch(path, json={"base_revision": 4, "title": "已做的复习"})
+    assert unchanged.status_code == 200, unchanged.text
+    assert unchanged.json()["meta"]["revision"] == 4
+
+
 def test_feedback_done_zeroes_remaining(client: TestClient) -> None:
     goal_id, tasks = _active_plan(client)  # revision 2
     r = _feedback(

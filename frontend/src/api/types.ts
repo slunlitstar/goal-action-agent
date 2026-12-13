@@ -14,6 +14,7 @@ export type ChangeAction =
   | 'initial_plan_accepted'
   | 'adjustment_accepted'
   | 'feedback_saved'
+  | 'task_edited'
   | 'goal_edited'
   | 'budget_edited'
   | 'experience_saved'
@@ -267,6 +268,11 @@ export interface GoalPatch {
   title?: string;
   description?: string;
   deadline?: string;
+}
+
+export interface TaskPatch {
+  base_revision: number;
+  title: string;
 }
 
 export interface DeleteDraftInput {

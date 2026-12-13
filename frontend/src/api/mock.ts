@@ -57,6 +57,7 @@ import type {
   Task,
   TaskChange,
   TaskDraft,
+  TaskPatch,
   ValidationConflict,
   WorkspaceSettings,
 } from './types';
@@ -1462,6 +1463,25 @@ export class MockBackend implements Backend {
   }
 
   // ---------------------------------------------------------------- 反馈
+
+  async patchTask(taskId: string, input: TaskPatch): Promise<ApiEnvelope<Task>> {
+    await this.latency();
+    this.requireAuth();
+    this.checkRevision(input.base_revision);
+    const title = input.title.trim();
+    if (!title || Array.from(title).length > 200) {
+      fail(422, 'VALIDATION_ERROR', '任务名称须为 1–200 个字符。');
+    }
+    const task = this.tasks.find((entry) => entry.id === taskId);
+    if (!task) fail(404, 'NOT_FOUND', '任务不存在。', { task_id: taskId });
+    if (task.title !== title) {
+      const previousTitle = task.title;
+      task.title = title;
+      this.bump();
+      this.change(task.goal_id, 'task_edited', `任务已改名：${previousTitle} → ${title}`, this.revision);
+    }
+    return this.wrap({ ...task });
+  }
 
   async saveFeedback(taskId: string, input: FeedbackInput): Promise<ApiEnvelope<FeedbackRecord>> {
     await this.latency();

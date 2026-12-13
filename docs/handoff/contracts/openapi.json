@@ -2093,6 +2093,111 @@
         }
       }
     },
+    "/tasks/{task_id}": {
+      "patch": {
+        "operationId": "patchTask",
+        "summary": "修改已保存任务的名称",
+        "tags": [
+          "feedback"
+        ],
+        "responses": {
+          "200": {
+            "description": "任务名称已保存，任务进度和排期保留",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Task"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "会话失效或未解锁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本或幂等冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "任务名称或请求格式不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "客户端为本次用户动作生成并在重试时复用",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              }
+            }
+          }
+        }
+      }
+    },
     "/tasks/{task_id}/feedback": {
       "post": {
         "operationId": "saveFeedback",
@@ -5667,6 +5772,7 @@
               "initial_plan_accepted",
               "adjustment_accepted",
               "feedback_saved",
+              "task_edited",
               "goal_edited",
               "budget_edited"
             ]
@@ -6190,6 +6296,25 @@
           "deadline",
           "available_minutes_by_date",
           "replace_existing_budget"
+        ]
+      },
+      "TaskPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "base_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "base_revision",
+          "title"
         ]
       },
       "GoalPatch": {

@@ -33,6 +33,7 @@ const ACTION_LABEL: Record<ChangeAction, string> = {
   initial_plan_accepted: '初始计划',
   adjustment_accepted: '调整方案',
   feedback_saved: '任务进展',
+  task_edited: '任务编辑',
   goal_edited: '目标编辑',
   budget_edited: '预算调整',
   experience_saved: '经验记录',
@@ -61,6 +62,8 @@ export function GoalDetailPage() {
 
   const [tab, setTab] = useState<'tasks' | 'calendar' | 'changes'>('tasks');
   const [feedbackTask, setFeedbackTask] = useState<Task | null>(null);
+  const [taskEdit, setTaskEdit] = useState<{ taskId: string; title: string } | null>(null);
+  const [taskEditBusy, setTaskEditBusy] = useState(false);
   const [adjustPrompt, setAdjustPrompt] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
@@ -74,6 +77,21 @@ export function GoalDetailPage() {
   const goal = detail.data?.goal;
   const tasks = detail.data?.tasks ?? [];
   const availability = detail.data?.availability ?? [];
+
+  async function saveTaskTitle() {
+    if (!taskEdit || !taskEdit.title.trim() || taskEditBusy) return;
+    setTaskEditBusy(true);
+    try {
+      await run(api.patchTask(taskEdit.taskId, { base_revision: revision, title: taskEdit.title.trim() }));
+      setTaskEdit(null);
+      poke();
+      message.success('任务名称已保存');
+    } catch (e) {
+      message.error(describeError(e, '保存任务名称失败，请重试。'));
+    } finally {
+      setTaskEditBusy(false);
+    }
+  }
 
   function deleteDraft() {
     if(!goal || goal.status!=='draft' || tasks.length) return;
@@ -274,10 +292,18 @@ export function GoalDetailPage() {
                       </span>
                     </div>
                   </button>
+                  <button
+                    type="button"
+                    className={styles.taskIcon}
+                    onClick={() => setTaskEdit({ taskId: t.id, title: t.title })}
+                    aria-label={`编辑任务「${t.title}」`}
+                  >
+                    <EditOutlined />
+                  </button>
                   <Link
                     viewTransition
                     to={`/chat?goal_id=${goal.id}&task_id=${t.id}`}
-                    className={styles.taskChat}
+                    className={styles.taskIcon}
                     aria-label={`聊聊「${t.title}」`}
                   >
                     <MessageOutlined />
@@ -346,6 +372,26 @@ export function GoalDetailPage() {
         onClose={() => setAvailOpen(false)}
         onSaved={poke}
       />
+
+      <Modal open={taskEdit !== null} onCancel={() => setTaskEdit(null)}
+        title="编辑任务" footer={null} centered closable={!taskEditBusy}
+        keyboard={!taskEditBusy} maskClosable={!taskEditBusy}>
+        <form className={styles.editForm} onSubmit={(e) => {
+          e.preventDefault();
+          void saveTaskTitle();
+        }}>
+          <div className="field">
+            <label className="label" htmlFor="edit-task-title">任务名称</label>
+            <input id="edit-task-title" className="input" value={taskEdit?.title ?? ''}
+              onChange={(e) => setTaskEdit((edit) => edit ? { ...edit, title: e.target.value } : null)}
+              maxLength={200} disabled={taskEditBusy} required />
+          </div>
+          <button type="submit" className="btn btn-primary btn-block"
+            disabled={taskEditBusy || !taskEdit?.title.trim()}>
+            {taskEditBusy ? '保存中…' : '保存'}
+          </button>
+        </form>
+      </Modal>
 
       <Modal open={editOpen} onCancel={() => setEditOpen(false)} title="编辑目标" footer={null} centered>
         <div className={styles.editForm}>

@@ -36,6 +36,8 @@ import type {
   RejectInput,
   SessionState,
   SettingsPatch,
+  Task,
+  TaskPatch,
   WorkspaceSettings,
 } from './types';
 import { ApiError } from './errors';
@@ -194,6 +196,8 @@ export class HttpBackend implements Backend {
   }
 
   // feedback
+  patchTask(taskId: string, input: TaskPatch) { return this.patch<Task>(`/tasks/${taskId}`, input); }
+
   /** POST /tasks/{id}/feedback 的 data 是 { feedback, task },这里取 feedback。 */
   async saveFeedback(taskId: string, input: FeedbackInput) {
     const res = await this.post<{ feedback: FeedbackRecord; task: unknown }>(`/tasks/${taskId}/feedback`, input);

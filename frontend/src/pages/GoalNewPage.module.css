@@ -47,6 +47,42 @@
   gap: 18px;
 }
 
+.durationFields, .ruleHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.durationFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.durationFields label, .repeatRule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.durationFields label {
+  white-space: nowrap;
+}
+.durationFields input {
+  min-width: 0;
+}
+.budgetRules summary, .repeatRule {
+  min-height: 44px;
+}
+.budgetRules summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+.ruleList, .budgetRule {
+  display: grid;
+  gap: 10px;
+}
+.budgetRule {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
 .switchRow {
   display: flex;
   align-items: center;

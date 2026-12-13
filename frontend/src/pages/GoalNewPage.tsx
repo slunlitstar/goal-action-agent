@@ -2,15 +2,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App as AntApp, Spin, Switch } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { addDays, api, diffDays, describeError, toDateStr, type DayBudget } from '../api';
+import { addDays, api, diffDays, describeError, newId, toDateStr, weekdayLabel } from '../api';
 import { useApp } from '../store/AppContext';
 import { DateField } from '../components/DateField';
 import { Sparkle } from '../components/Illustrations';
+import { durationInMinutes, expandGoalBudget, type BudgetRule, type Duration } from '../lib/goalBudget';
 import styles from './GoalNewPage.module.css';
 
 const DRAFT_KEY = 'ict.goal-draft';
 
-type Draft = { title: string; description: string; deadline: string; dailyMinutes: string; replaceBudget: boolean };
+type Draft = {
+  title: string;
+  description: string;
+  deadline: string;
+  duration: Duration;
+  dailyMinutes?: string;
+  budgetRules: BudgetRule[];
+  replaceBudget: boolean;
+};
 
 function readDraft(): Partial<Draft> | null {
   try {
@@ -19,6 +28,23 @@ function readDraft(): Partial<Draft> | null {
   } catch {
     return null;
   }
+}
+
+function DurationFields({ value, onChange }: { value: Duration; onChange: (value: Duration) => void }) {
+  return (
+    <div className={styles.durationFields}>
+      <label>
+        <input className="input" type="number" min={0} max={24} step={1} inputMode="numeric"
+          value={value.hours} onChange={(e) => onChange({ ...value, hours: e.target.value })} />
+        小时
+      </label>
+      <label>
+        <input className="input" type="number" min={0} max={59} step={1} inputMode="numeric"
+          value={value.minutes} onChange={(e) => onChange({ ...value, minutes: e.target.value })} />
+        分钟
+      </label>
+    </div>
+  );
 }
 
 export function GoalNewPage() {
@@ -31,7 +57,12 @@ export function GoalNewPage() {
   const [title, setTitle] = useState(draft?.title ?? '');
   const [description, setDescription] = useState(draft?.description ?? '');
   const [deadline, setDeadline] = useState(draft?.deadline || addDays(today, 7));
-  const [dailyMinutes, setDailyMinutes] = useState(draft?.dailyMinutes || '60');
+  const [duration, setDuration] = useState<Duration>(() => {
+    if (draft?.duration) return draft.duration;
+    const previous = Number(draft?.dailyMinutes || '60');
+    return { hours: String(Math.floor(previous / 60)), minutes: String(previous % 60) };
+  });
+  const [budgetRules, setBudgetRules] = useState<BudgetRule[]>(draft?.budgetRules ?? []);
   const [replaceBudget, setReplaceBudget] = useState(draft?.replaceBudget ?? true);
 
   const [step, setStep] = useState<'form' | 'generating'>('form');
@@ -41,29 +72,40 @@ export function GoalNewPage() {
     if (step !== 'form') return;
     sessionStorage.setItem(
       DRAFT_KEY,
-      JSON.stringify({ title, description, deadline, dailyMinutes, replaceBudget } satisfies Draft),
+      JSON.stringify({ title, description, deadline, duration, budgetRules, replaceBudget } satisfies Draft),
     );
-  }, [step, title, description, deadline, dailyMinutes, replaceBudget]);
+  }, [step, title, description, deadline, duration, budgetRules, replaceBudget]);
 
-  const titleOk = title.trim().length > 0;
-  const deadlineOk = deadline.length > 0 && diffDays(today, deadline) >= 0;
-  const minutesOk = Number(dailyMinutes) > 0;
-
-  const days: DayBudget[] = useMemo(() => {
-    if (!deadlineOk) return [];
-    const list: DayBudget[] = [];
-    const n = Number(dailyMinutes) || 0;
-    let cursor = today;
-    while (diffDays(today, cursor) <= diffDays(today, deadline)) {
-      list.push({ date: cursor, available_minutes: n });
-      cursor = addDays(cursor, 1);
-    }
-    return list;
-  }, [today, deadline, deadlineOk, dailyMinutes]);
+  function updateRule(id: string, changes: Partial<BudgetRule>) {
+    setBudgetRules((rules) => rules.map((rule) => rule.id === id ? { ...rule, ...changes } : rule));
+  }
 
   async function generate() {
-    if (!titleOk || !deadlineOk || !minutesOk) {
-      message.warning('请先填写标题、截止日期和每日可用时间。');
+    if (!title.trim() || !deadline || deadline < today || diffDays(today, deadline) >= 366) {
+      message.warning('请填写目标名称，并选择从今天起 366 天内的截止日期。');
+      return;
+    }
+    const defaultMinutes = durationInMinutes(duration);
+    if (Number.isNaN(defaultMinutes)) {
+      message.warning('请填写有效的默认时长，分钟填 0–59，总时长最多 24 小时。');
+      return;
+    }
+    const seen = new Set<string>();
+    for (const rule of budgetRules) {
+      if (!rule.date || rule.date < today || rule.date > deadline || Number.isNaN(durationInMinutes(rule.duration))) {
+        message.warning('请检查每条时间规则的日期和时长。日期须在今天到截止日之间。');
+        return;
+      }
+      const key = `${rule.date}:${rule.repeatWeekly}`;
+      if (seen.has(key)) {
+        message.warning('同一天的同类时间规则请只保留一条。');
+        return;
+      }
+      seen.add(key);
+    }
+    const days = expandGoalBudget(today, deadline, defaultMinutes, budgetRules);
+    if (days.every((day) => day.available_minutes === 0)) {
+      message.warning('请至少给一天留出可用时间。');
       return;
     }
     setStep('generating');
@@ -152,27 +194,50 @@ export function GoalNewPage() {
             <label className="label" htmlFor="goal-deadline">
               截止日期 <span style={{ color: 'var(--pink)' }}>*</span>
             </label>
-            <DateField id="goal-deadline" value={deadline} onChange={setDeadline} min={today} ariaLabel="截止日期" />
+            <DateField id="goal-deadline" value={deadline} onChange={setDeadline}
+              min={today} max={addDays(today, 365)} ariaLabel="截止日期" />
           </div>
 
           <div className="field">
-            <label className="label" htmlFor="goal-minutes">
-              每天可用时间(分钟)<span style={{ color: 'var(--pink)' }}>*</span>
-            </label>
-            <input
-              id="goal-minutes"
-              className="input"
-              type="number"
-              min={1}
-              max={1440}
-              inputMode="numeric"
-              value={dailyMinutes}
-              onChange={(e) => setDailyMinutes(e.target.value)}
-            />
-            <span className="field-hint">
-              从今天到截止日期,每天按这个时间安排(之后可在目标页逐日调整)。
-            </span>
+            <div role="group" aria-labelledby="goal-budget-label">
+              <span className="label" id="goal-budget-label">每天默认可用时间</span>
+              <DurationFields value={duration} onChange={setDuration} />
+            </div>
+            <span className="field-hint">没有单独设置的日期沿用这个时长。</span>
           </div>
+
+          <details className={styles.budgetRules} open={budgetRules.length > 0}>
+            <summary>按日期调整{budgetRules.length ? `（${budgetRules.length}）` : ''}</summary>
+            <div className={styles.ruleList}>
+              <p className="field-hint">填 0 表示当天不安排。每周重复从选中日期开始，到目标截止为止，单次设置优先。</p>
+              {budgetRules.map((rule, index) => (
+                <div key={rule.id} role="group" aria-label={`时间规则 ${index + 1}`} className={styles.budgetRule}>
+                  <div className={styles.ruleHeader}>
+                    <DateField id={`budget-date-${rule.id}`} value={rule.date}
+                      onChange={(date) => updateRule(rule.id, { date })}
+                      min={today} max={deadline || undefined} ariaLabel="调整日期" />
+                    <button type="button" className="btn btn-ghost"
+                      onClick={() => setBudgetRules((rules) => rules.filter((item) => item.id !== rule.id))}>
+                      移除
+                    </button>
+                  </div>
+                  <DurationFields value={rule.duration}
+                    onChange={(next) => updateRule(rule.id, { duration: next })} />
+                  <label className={styles.repeatRule}>
+                    <input type="checkbox" checked={rule.repeatWeekly}
+                      onChange={(e) => updateRule(rule.id, { repeatWeekly: e.target.checked })} />
+                    {rule.date ? `每周${weekdayLabel(rule.date).slice(1)}重复` : '每周重复'}
+                  </label>
+                </div>
+              ))}
+              <button type="button" className="btn btn-ghost"
+                onClick={() => setBudgetRules((rules) => [...rules, {
+                  id: newId(), date: '', duration, repeatWeekly: false,
+                }])}>
+                ＋ 添加日期
+              </button>
+            </div>
+          </details>
 
           <div className={styles.switchRow}>
             <div className={styles.switchText}>
